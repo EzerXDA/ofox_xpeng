@@ -1,150 +1,205 @@
-# OrangeFox Recovery for Moto G200 / Edge S30 (xpeng)
+# OrangeFox Recovery — Motorola Moto G200 5G / Edge S30
 
-Experimental recovery-as-boot build for the Evolution X 17.0 images supplied
-with Linux 6.6.144-moto-g1fd7c567bfc1. It uses the OrangeFox fox_16.0 sources.
+Unofficial OrangeFox Recovery port for XPENG, running on Linux kernel 6.6.
 
-## Build
+## Device Information
 
-Place this tree in device/motorola/xpeng in the OrangeFox source workspace.
-Sync the fox_16.0 manifest, including the manifest-managed device/qcom/twrp-common.
-Clone TeamWin/android_device_qcom_common (android-12.1) into device/qcom/common.
-Apply patches/gpt-utils/0007-commit-backup-gpt.patch in that checkout, and
-patches/hardware/0006-bootcontrol-tryGetService.patch in hardware/interfaces/boot.
+| Component | Details |
+|---|---|
+| Device | Motorola Moto G200 5G / Edge S30 |
+| Codename | xpeng |
+| SoC | Qualcomm Snapdragon 888+ |
+| Architecture | ARM64 |
+| Kernel | 6.6.144 |
+| Recovery | OrangeFox R12.0_1 |
+| Source Branch | fox_16.0 |
+| Target ROM | Android 17 |
+| Display | 1080 x 2460 |
+| Maintainer | EzerMod |
+| Status | Stable Release Candidate |
+
+## Working Features
+
+- [x] Recovery boot with Linux kernel 6.6
+- [x] Touchscreen
+- [x] Graphical interface
+- [x] FBE decryption
+- [x] Internal storage access
+- [x] ADB
+- [x] Battery percentage
+- [x] Charging indicator
+- [x] Vibration and haptic feedback
+- [x] ADSP initialization
+- [x] PMIC GLINK initialization
+- [x] Format Data
+- [x] Dynamic partition handling during Format Data
+- [x] ADB Sideload
+- [x] Sideload completion without infinite loading
+- [x] Functional A/B slot switching
+
+## Latest Changes
+
+### Kernel and Hardware
+
+- Adapted the recovery device tree for kernel 6.6.144.
+- Integrated XPENG-specific kernel modules.
+- Fixed SMP2P and QRTR initialization.
+- Fixed ADSP and PMIC GLINK initialization.
+- Fixed battery reporting and charging detection.
+- Enabled Qualcomm HV haptics.
+- Integrated QPNP PBS and haptics kernel modules.
+
+### Recovery
+
+- Confirmed FBE decryption.
+- Confirmed Format Data functionality.
+- Improved dynamic partition handling.
+- Confirmed successful ADB Sideload completion.
+- Resolved infinite loading after sideload.
+- Preserved native Motorola dual-LUN boot control.
+- Corrected A/B slot counting in the Boot Control HAL.
+
+### User Interface
+
+- Increased status bar height from 72 to 120.
+- Adjusted left and right status bar margins.
+- Updated clock positioning.
+- Configured maximum brightness to 2047.
+
+The latest UI and slot-count changes require validation
+in a new recovery build.
+
+## Known Issues
+
+- Slot switching changes the selected boot slot correctly,
+  but the Boot Control HAL may return an operation failure.
+- Latest status bar adjustments require visual verification.
+- Extended stability testing is recommended.
+
+## Build Instructions
+
+Initialize the OrangeFox source workspace:
 
 ```bash
-export FOX_BUILD_DEVICE=xpeng ALLOW_MISSING_DEPENDENCIES=true LC_ALL=C
-source build/envsetup.sh
-lunch twrp_xpeng-eng
-mka adbd bootimage -j2
+mkdir -p ~/ofox
+cd ~/ofox
+
+repo init --depth=1 \
+    -u https://gitlab.com/OrangeFox/Manifest.git \
+    -b fox_16.0
+
+repo sync -c -j$(nproc)
 ```
 
-The result is out/target/product/xpeng/boot.img. It targets temporary boot with
-the matching ROM's vendor_boot and dtbo in the active slot. Flashing this image
-to boot would replace the Android boot image with recovery. Touch, battery,
-and FBE decryption require on-device verification.
+Clone the device tree and required Qualcomm common tree:
+
+```bash
+git clone -b android-16.0-6.6 \
+    https://github.com/EzerXDA/ofox_xpeng.git \
+    device/motorola/xpeng
+
+git clone -b android-12.1 \
+    https://github.com/TeamWin/android_device_qcom_common.git \
+    device/qcom/common
+```
+
+Apply the required patches:
+
+```bash
+patch -d device/qcom/common -p1 \
+    < device/motorola/xpeng/patches/gpt-utils/0007-commit-backup-gpt.patch
+
+patch -d hardware/interfaces/boot -p1 \
+    < device/motorola/xpeng/patches/hardware/0006-bootcontrol-tryGetService.patch
+
+find device/motorola/xpeng -type f -name "*.sh" \
+    -exec chmod +x {} \;
+```
+
+Configure the build environment:
+
+```bash
+unset OUT_DIR OUT_DIR_COMMON_BASE ANDROID_PRODUCT_OUT OUT
+
+export OUT_DIR="$PWD/out-ofox"
+export FOX_BUILD_DEVICE=xpeng
+export ALLOW_MISSING_DEPENDENCIES=true
+export LC_ALL=C
+
+source build/envsetup.sh
+lunch twrp_xpeng-bp2a-eng
+
+mka bootimage -j$(nproc)
+```
+
+### Build Notes
+
+Depending on the OrangeFox source revision and build host,
+additional local workarounds may be required:
+
+- OpenAES dependency handling when encrypted backups are excluded.
+- Private temporary directories on shared build servers.
+- Custom OUT_DIR support in recovery/prepare-ramdisk.sh.
+
+These local workarounds are not guaranteed to be included
+in this device tree.
+
+### Output
+
+```text
+out-ofox/target/product/xpeng/
+```
+
+Expected OrangeFox artifacts:
+
+```text
+OrangeFox-R12.0_1-Unofficial-xpeng.img
+OrangeFox-R12.0_1-Unofficial-xpeng.zip
+```
+
+## Installation and Testing
+
+Temporary boot is recommended:
+
+```bash
+fastboot boot OrangeFox-R12.0_1-Unofficial-xpeng.img
+```
+
+A compatible kernel 6.6 ROM, vendor_boot and DTBO
+are required.
+
+Do not permanently flash the recovery image to the boot
+partition unless the installation method has been verified.
+
+Always back up important data before testing recovery builds.
+
+## Project Goals
+
+- Provide a reliable custom recovery for XPENG.
+- Maintain compatibility with kernel 6.6.
+- Preserve encryption and dynamic partition support.
+- Improve recovery usability and stability.
+- Provide a reusable hardware foundation for future
+  TWRP and PitchBlack Recovery ports.
+
+## Credits
+
+- EzerMod — XPENG adaptation, debugging and maintenance.
+- OrangeFox Recovery Team.
+- TeamWin Recovery Project.
+- LineageOS Team.
+- Motorola Mobility.
+- Qualcomm.
+- All XPENG kernel and device tree contributors.
+- Everyone who helped test this recovery.
+
+## Disclaimer
+
+This is an unofficial community project.
+
+You are responsible for modifications made to your device.
+Always keep backups and compatible stock firmware available.
 
 ---
 
-# TWRP for Motorola xpeng — LineageOS 23.2 / Android 16
-
-Device: moto g200 5G / Edge S30 (`xpeng`)  
-Goal: build TWRP (`twrp-16.0`) for **LineageOS 23.2 (Android 16 QPR2)**.
-
-Ported from the A12 (`twrp-12.1`) device tree and adapted for community Android 16 practice:
-
-- Build tree: `TWRP-Test/platform_manifest_twrp_aosp` → `twrp-16.0`
-- Lunch: `twrp_xpeng-bp2a-eng`
-- Decrypt: lahaina + **Keymaster 4.1** (QCOM FBE — not KeyMint/Weaver)
-- Kernel / modules: ReSukiSU `lineage-23.2-ReSukiSU` (`5.4.302-moto-g37469fe9fcdd`); keystack blobs from LineageOS 23.2 nightly
-
-## Sources
-
-| Component | Source |
-|-----------|--------|
-| `prebuilt/kernel` | [LuoJuly/android_kernel_motorola_sm7325](https://github.com/LuoJuly/android_kernel_motorola_sm7325) `lineage-23.2-ReSukiSU` (`5.4.302-moto-g37469fe9fcdd`) |
-| Recovery modules | Same kernel build (16 ramdisk kos; `msm_drm.ko` stays on vendor_boot) |
-| qseecomd / keymaster 4.1 / gatekeeper | LOS `vendor` |
-| System libs (libion, etc.) | LOS `system` |
-| Partition / crypto flags | [LineageOS xpeng lineage-23.2](https://github.com/LineageOS/android_device_motorola_xpeng/tree/lineage-23.2) |
-
-Reference build: `lineage-23.2-20260808-nightly-xpeng`  
-Mirrors: https://download.lineageos.org/devices/xpeng/builds
-
-## Build
-
-```bash
-mkdir -p ~/android/twrp-16.0 && cd ~/android/twrp-16.0
-repo init --depth=1 -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0
-repo sync -c -j$(nproc)
-
-mkdir -p device/motorola
-# Soong cannot follow a symlink — copy/rsync this tree (do not ln -s)
-rsync -a /path/to/twrp_android_device_motorola_xpeng/ device/motorola/xpeng/
-
-# Required for Motorola dual-LUN slot switch (QTI bootctrl):
-mkdir -p device/qcom/common
-# e.g. from LineageOS/android_device_qcom_common (gpt-utils/)
-# then apply: patch -d device/qcom/common -p1 < device/motorola/xpeng/patches/gpt-utils/0007-commit-backup-gpt.patch
-
-# Optional: UI / MTP / haptics patches (if they still apply cleanly)
-device/motorola/xpeng/scripts/apply-patches.sh "$PWD"
-
-. build/envsetup.sh
-export ALLOW_MISSING_DEPENDENCIES=true
-lunch twrp_xpeng-bp2a-eng
-mka bootimage
-```
-
-Output: `out/target/product/xpeng/boot.img` (recovery-as-boot)
-
-## Enter TWRP
-
-**Recommended (temporary, no permanent flash):**
-
-```bash
-device/motorola/xpeng/scripts/enter-twrp.sh boot
-# equivalent:
-# fastboot boot out/target/product/xpeng/boot.img
-```
-
-Plain `fastboot boot` works: first-stage `ForceNormalBoot()` returns false when `/twres` is present in the TWRP ramdisk, so bootloader `force_normal_boot=1` no longer drops into Android.
-
-Do **not** `fastboot flash boot` for daily dual-use until Android can boot from the same TWRP boot image. If you previously patched `vendor_boot`, restore with:
-
-```bash
-device/motorola/xpeng/scripts/enter-twrp.sh restore-vendor_boot
-```
-
-## Design notes (vs A12)
-
-1. **Build**: `bp2a` lunch + `twrp_` product prefix (community A16)
-2. **Partitions**: LOS 23.2 `super=8589934592`; logical partitions are ext4
-3. **Crypto**: `wrappedkey_v0` + metadata FBE; keep patch dates at `2099-12-31` (`prepdecrypt.setpatch=false`) so decrypt matches Keymaster
-4. **No** SM8850 / KeyMint / Weaver trees — this device stays on Keymaster 4.1
-5. **Touch / thermal**: `runatboot` + `init_thermal` + LOS-matched modules
-6. **A/B zip install**: keep `update_engine_sideload` and Lineage-style AIDL `android.hardware.boot-service.qti.recovery` (system libs only, no `/vendor/lib64/hw` overlay). Android-format `/misc` fstab + AIDL VINTF `boot-service.qti.xml`. A thin wrapper temporarily sets `ro.build.version.security_patch` to the on-device system/vendor SPL (falls back to `1970-01-01`) during sideload so the forged `2099-12-31` decrypt date does not trigger an SPL-downgrade powerwash (`BCB --wipe_data`)
-7. **Slot switch**: same QTI dual-LUN bootctrl core (`bootctrl/libboot_control_qti.cpp`) statically linked into the AIDL recovery binary — AOSP `/misc`-only impl is ignored by Motorola ABL. HIDL `@1.2-service` is stripped from the ramdisk (it mmap'd vendor HALs and blocked Format Data unmap of `vendor_b`)
-
-## Refresh blobs
-
-```bash
-# After downloading matching boot / vendor_boot / dtbo from download.lineageos.org:
-./scripts/refresh-lineage-blobs.sh --boot boot.img --vendor-boot vendor_boot.img --dtbo dtbo.img
-```
-
-If vendor keymaster stacks change substantially, extract replacements from `vendor.img` (e.g. via `debugfs`) into `recovery/root`.
-
-## Layout
-
-```
-BoardConfig.mk / device.mk / twrp_xpeng.mk
-recovery.fstab / system.prop
-prebuilt/{kernel,dtb,dtbo.img}
-recovery/root/          # init, scripts, modules, decrypt/vibrator bins
-patches/                # optional bootable/recovery patches
-scripts/apply-patches.sh
-scripts/enter-twrp.sh
-scripts/refresh-lineage-blobs.sh
-```
-
-## Build workarounds
-
-Soong **cannot follow a symlink** for `device/motorola/xpeng` — rsync/copy the tree into the build workspace.
-
-Device-tree flags (already in this repo):
-
-| Flag / file | Why |
-|-------------|-----|
-| `PRODUCT_CHECK_PREBUILT_MAX_PAGE_SIZE := false` (`device.mk`) | Prebuilt recovery bins may be 4K-aligned; A16 checks reject them otherwise |
-| `PRODUCT_ENABLE_UFFD_GC := false` + `OVERRIDE_ENABLE_UFFD_GC := false` | Moto kernel 5.4 has no UFFD GC; leave ART UFFD GC off |
-
-TWRP **source** patches (applied by `scripts/apply-patches.sh` / Action `apply-device-patches.sh` after a clean `repo sync` of `bootable/recovery`):
-
-| Location | What / why |
-|----------|------------|
-| `patches/0001`–`0002` | Keep fstab Mount display names; quiet animation end-frame |
-| `patches/0003`–`0004` | AIDL haptics (`checkService`, no cached binder) / default MTP off |
-| `patches/0005` | Stop vibrator before Virtual A/B unmap; remount `/vendor` after Format Data |
-| `patches/0009` | Delete FBE `userdata` dm-default-key mapper before `make_f2fs` |
-| `patches/0010` | Re-register super volumes after Format Data |
-| `patches/0011` | OpenAES C23: ANSI prototypes + `rand()` → `isaac_rand` (A16 clang) |
+Made for XPENG. Built with passion.
