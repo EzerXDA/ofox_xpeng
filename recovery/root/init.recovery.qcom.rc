@@ -6,7 +6,7 @@
 #   - do NOT early-mount/create /config/usb_gadget (breaks stock fs action)
 #
 # TWRP difference vs Lineage: Lineage has ro.debuggable=0 and enables ADB from
-# the recovery UI; we run enable_adb (none→adb) after boot for default ADB.
+# the recovery UI; we run enable_adb (noneâ†’adb) after boot for default ADB.
 #
 # FBE decrypt: qcom twrp-common prepdecrypt + keymaster 4.1 / gatekeeper / qseecomd
 import /init.recovery.qcom_decrypt.rc
@@ -26,7 +26,7 @@ on init
     write /tmp/twrp_battery/status Discharging
     # LineageOS: enable configfs USB; leave gadget creation to init.rc on fs
     setprop sys.usb.configfs 1
-    # Decrypt bring-up logging. Do NOT sync live OS/vendor security patches —
+    # Decrypt bring-up logging. Do NOT sync live OS/vendor security patches â€”
     # TWRP keeps 2099-12-31 so Keymaster upgrades wrapped FBE keys. setpatch
     # true was overwriting that and is unsafe for wrappedkey_v0 metadata decrypt.
     setprop prepdecrypt.loglevel 2
@@ -52,7 +52,7 @@ on fs
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
     # AIDL boot HAL after GPT nodes exist (not at servicemanager.ready).
     start vendor.boot-qti
-    # qseecomd runs as system — allow RPMB/ION (metadata FBE key unwrap)
+    # qseecomd runs as system â€” allow RPMB/ION (metadata FBE key unwrap)
     wait /dev/0:0:0:49476 1
     chmod 0660 /dev/0:0:0:49476 /dev/0:0:0:49456 /dev/0:0:0:49488 /dev/qseecom /dev/ion
     chown system system /dev/0:0:0:49476 /dev/0:0:0:49456 /dev/0:0:0:49488 /dev/qseecom /dev/ion
@@ -75,7 +75,6 @@ on fs
 # /sys/kernel/boot_adsp comes from xpeng_rproc_boot.ko, loaded in first stage
 # with qcom_q6v5_pas, qti_pmic_glink and qti_battery_charger.
 on post-fs
-    write /sys/kernel/boot_adsp/boot 1
     start init_thermal
 
 on boot
@@ -85,7 +84,7 @@ on boot
     # Async touch firmware / second pass (display already waited on early-boot)
     start load_display
     start runatboot
-    # Default ADB once only. A second none→adb after runatboot soft-disconnects
+    # Default ADB once only. A second noneâ†’adb after runatboot soft-disconnects
     # the already-enumerated gadget; this dwc3 often will not re-enum until
     # the cable is replugged (host loses adb for ~minute until replug).
     start enable_adb
@@ -141,7 +140,7 @@ service ensure_decrypt /system/bin/ensure_decrypt.sh
     seclabel u:r:recovery:s0
 
 # Built into recovery as /system/bin/... (prebuilt in recovery/root/system/bin).
-# Start only after servicemanager — AServiceManager_addService CHECK-aborts without VINTF.
+# Start only after servicemanager â€” AServiceManager_addService CHECK-aborts without VINTF.
 # oneshot: if it still aborts, do NOT crash-loop (that froze the TWRP UI).
 service vendor.qti.vibrator /system/bin/start_vibrator.sh
     user root

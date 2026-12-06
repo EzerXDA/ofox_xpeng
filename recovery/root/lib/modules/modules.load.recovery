@@ -84,3 +84,5 @@ qcom_q6v5_pas.ko
 qti_pmic_glink.ko
 qti_battery_charger.ko
 xpeng_rproc_boot.ko
+qpnp-pbs.ko
+qcom-hv-haptics.ko

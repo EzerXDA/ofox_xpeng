@@ -300,6 +300,32 @@ while [ "$_i" -lt 50 ]; do
 	_i=$((_i + 1))
 done
 
+# XPENG 6.6: initialize QMI transport before enabling SMP2P.
+# Load only after modem firmware is mounted.
+
+load_xpeng_module() {
+    [ -d "/sys/module/$2" ] && return 0
+
+    if insmod "/lib/modules/$1"; then
+        echo "xpeng: loaded $1" > /dev/kmsg
+        return 0
+    fi
+
+    echo "xpeng: failed to load $1" > /dev/kmsg
+    return 1
+}
+
+if ensure_modem_firmware; then
+    if load_xpeng_module qrtr.ko qrtr &&
+       load_xpeng_module qrtr-smd.ko qrtr_smd &&
+       load_xpeng_module smp2p.ko smp2p; then
+
+        if [ ! -L /sys/bus/platform/devices/17300000.remoteproc-adsp/driver ]; then
+            echo 17300000.remoteproc-adsp > /sys/bus/platform/drivers_probe
+        fi
+    fi
+fi
+
 # Fallback only: init.recovery.qcom.rc boots the ADSP on post-fs. Writing
 # boot_adsp again while it runs would just take another rproc reference.
 if ! adsp_running && wait_for /sys/kernel/boot_adsp/boot 80; then
