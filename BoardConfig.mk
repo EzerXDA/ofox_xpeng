@@ -218,3 +218,8 @@ TARGET_SYSTEM_PROP += $(DEVICE_PATH)/system.prop
 # UFFD GC stays off: recovery runs no ART, and this keeps the build behaviour
 # of the 5.4 tree (overrides PRODUCT_ENABLE_UFFD_GC=default)
 OVERRIDE_ENABLE_UFFD_GC := false
+OF_STATUS_INDENT_RIGHT := 48
+OF_STATUS_INDENT_LEFT := 48
+OF_CLOCK_POS := 1
+TW_MAX_BRIGHTNESS := 2047
+OF_STATUS_H := 120
