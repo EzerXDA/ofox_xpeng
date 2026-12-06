@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Stage xpeng service, module and firmware files before ramdisk packaging.
+set -euo pipefail
+ROOT=""
+if [[ -n "${1:-}" && -d "${1}" ]]; then
+  ROOT="$1"
+elif [[ -n "${OUT:-}" && -d "${OUT}/recovery/root" ]]; then
+  ROOT="${OUT}/recovery/root"
+elif [[ -d out/target/product/xpeng/recovery/root ]]; then
+  ROOT="out/target/product/xpeng/recovery/root"
+else
+  echo "prepare-ramdisk: recovery root not found (arg='${1:-}' OUT='${OUT:-}' cwd=$PWD)" >&2
+  exit 1
+fi
+DT_ROOT="$(cd "$(dirname "$0")/root" && pwd)"
+
+# Wrap update_engine_sideload so forged 2099 SPL (Keymaster decrypt) does not
+# look like an OTA security-patch downgrade → BCB --wipe_data / powerwash.
+UE="$ROOT/system/bin/update_engine_sideload"
+WRAP="$DT_ROOT/system/bin/update_engine_sideload.wrap"
+if [[ -f "$UE" && -f "$WRAP" ]]; then
+  if [[ ! -f "$ROOT/system/bin/update_engine_sideload.real" ]]; then
+    mv "$UE" "$ROOT/system/bin/update_engine_sideload.real"
+  else
+    rm -f "$UE"
+  fi
+  cp -f "$WRAP" "$UE"
+  chmod 0755 "$UE" "$ROOT/system/bin/update_engine_sideload.real"
+  echo "xpeng prepare-ramdisk: installed update_engine_sideload SPL wrapper"
+fi
+
+# BootControl for update_engine: AIDL recovery HAL (no /vendor/lib64/hw overlay).
+mkdir -p "$ROOT/system/etc/init" "$ROOT/system/etc/vintf/manifest" "$ROOT/system/bin/hw" "$ROOT/system/bin"
+if [[ -f "$DT_ROOT/system/etc/recovery.fstab.default" ]]; then
+  cp -f "$DT_ROOT/system/etc/recovery.fstab.default" "$ROOT/system/etc/recovery.fstab.default"
+fi
+if [[ -f "$DT_ROOT/system/etc/vintf/manifest/boot-service.qti.xml" ]]; then
+  cp -f "$DT_ROOT/system/etc/vintf/manifest/boot-service.qti.xml" \
+    "$ROOT/system/etc/vintf/manifest/boot-service.qti.xml"
+fi
+if [[ -f "$DT_ROOT/system/etc/init/android.hardware.boot-service.qti.recovery.rc" ]]; then
+  cp -f "$DT_ROOT/system/etc/init/android.hardware.boot-service.qti.recovery.rc" \
+    "$ROOT/system/etc/init/android.hardware.boot-service.qti.recovery.rc"
+fi
+# TWRP still copies HIDL boot-hal-1-2; drop it so nothing mmaps vendor HALs.
+rm -f \
+  "$ROOT"/system/etc/init/android.hardware.boot@1.0-service.rc \
+  "$ROOT"/system/etc/init/android.hardware.boot@1.1-service.rc \
+  "$ROOT"/system/etc/init/android.hardware.boot@1.2-service.rc \
+  "$ROOT"/system/etc/vintf/manifest/android.hardware.boot@1.0.xml \
+  "$ROOT"/system/etc/vintf/manifest/android.hardware.boot@1.1.xml \
+  "$ROOT"/system/etc/vintf/manifest/android.hardware.boot@1.2.xml \
+  "$ROOT"/system/bin/android.hardware.boot@1.0-service \
+  "$ROOT"/system/bin/android.hardware.boot@1.1-service \
+  "$ROOT"/system/bin/android.hardware.boot@1.2-service \
+  "$ROOT"/vendor/bin/hw/android.hardware.boot@1.0-service \
+  "$ROOT"/vendor/bin/hw/android.hardware.boot@1.1-service \
+  "$ROOT"/vendor/bin/hw/android.hardware.boot@1.2-service
+rm -f \
+  "$ROOT"/vendor/lib64/hw/android.hardware.boot@1.0-impl-1.2.so \
+  "$ROOT"/vendor/lib64/hw/android.hardware.boot@1.0-impl-1.2-qti.so \
+  "$ROOT"/system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so \
+  "$ROOT"/system/lib64/hw/android.hardware.boot@1.0-impl-1.2-qti.so
+if [[ -f "$DT_ROOT/system/bin/preformatdata.sh" ]]; then
+  cp -f "$DT_ROOT/system/bin/preformatdata.sh" "$ROOT/system/bin/preformatdata.sh"
+  chmod 0755 "$ROOT/system/bin/preformatdata.sh"
+fi
+if [[ -x "$ROOT/system/bin/hw/android.hardware.boot-service.qti.recovery" ]]; then
+  echo "xpeng prepare-ramdisk: AIDL boot-service.qti.recovery present"
+else
+  echo "xpeng prepare-ramdisk: WARNING missing android.hardware.boot-service.qti.recovery" >&2
+fi
+
+# The vendor ramdisk provides the early drivers. Add the 6.6 vendor_dlkm
+# supplements and the merged dependency and recovery load lists.
+mkdir -p "$ROOT/lib/modules"
+install -m 0644 "$DT_ROOT/lib/modules/"*.ko \
+  "$DT_ROOT/lib/modules/"modules.{dep,softdep,load.recovery} "$ROOT/lib/modules/"
+
+if [[ -d "$DT_ROOT/vendor/firmware" ]]; then
+  mkdir -p "$ROOT/vendor"
+  cp -a "$DT_ROOT/vendor/firmware" "$ROOT/vendor/"
+fi
+# Kernel request_firmware searches /lib/firmware after firmware_class.path.
+# Do NOT rely on ramdisk /vendor/firmware: mounting super vendor hides it, and
+# sideload/format can leave that inode EUCLEAN ("Structure needs cleaning").
+mkdir -p "$ROOT/lib/firmware" "$ROOT/system/etc/firmware"
+if [[ -d "$DT_ROOT/vendor/firmware" ]]; then
+  cp -f "$DT_ROOT/vendor/firmware/"*.bin "$ROOT/lib/firmware/" 2>/dev/null || true
+  cp -f "$DT_ROOT/vendor/firmware/"*.bin "$ROOT/system/etc/firmware/" 2>/dev/null || true
+  # DT boot/resume name is tm_novatek_ts_fw.bin (panel-supplier=tm). MMI doreflash
+  # uses novatek_ts-NT36675-*-xpeng.bin. Same payload; both names must exist or
+  # first unblank loads the DT name, fails, and IRQs stay at 0.
+  for src in "$ROOT/lib/firmware/"novatek_ts-*.bin; do
+    [[ -f "$src" ]] || continue
+    cp -f "$src" "$ROOT/lib/firmware/tm_novatek_ts_fw.bin"
+    cp -f "$src" "$ROOT/system/etc/firmware/tm_novatek_ts_fw.bin"
+    break
+  done
+fi
+
+# QTI vibrator chain. After Format Data, super /vendor is unmapped and only
+# ramdisk /vendor remains. vibratorOL.impl dlopens libqtivibratoreffectoffload
+# which is not produced by this tree — copy the DT prebuilts explicitly.
+mkdir -p "$ROOT/vendor/lib64"
+for lib in \
+  libqtivibratoreffect.so \
+  libqtivibratoreffectoffload.so \
+  libexpat.so \
+  vendor.qti.hardware.vibrator.impl.so \
+  vendor.qti.hardware.vibratorOL.impl.so \
+  vendor.qti.hardware.vibratorSel.impl.so
+do
+  if [[ -f "$DT_ROOT/vendor/lib64/$lib" ]]; then
+    cp -f "$DT_ROOT/vendor/lib64/$lib" "$ROOT/vendor/lib64/"
+    chmod 0644 "$ROOT/vendor/lib64/$lib"
+  fi
+done
+if [[ -f "$DT_ROOT/system/lib64/libexpat.so" ]]; then
+  mkdir -p "$ROOT/system/lib64"
+  cp -f "$DT_ROOT/system/lib64/libexpat.so" "$ROOT/system/lib64/"
+  chmod 0644 "$ROOT/system/lib64/libexpat.so"
+fi
+

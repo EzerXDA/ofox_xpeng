@@ -1,0 +1,154 @@
+# Copyright (c) 2017-2018, The Linux Foundation. All rights reserved.
+#
+# USB path aligned with LineageOS device/motorola/xpeng init.qcom.recovery.rc:
+#   - on init: ONLY setprop sys.usb.configfs 1
+#   - gadget nodes created by stock recovery init.rc on fs && configfs=1
+#   - do NOT early-mount/create /config/usb_gadget (breaks stock fs action)
+#
+# TWRP difference vs Lineage: Lineage has ro.debuggable=0 and enables ADB from
+# the recovery UI; we run enable_adb (none→adb) after boot for default ADB.
+#
+# FBE decrypt: qcom twrp-common prepdecrypt + keymaster 4.1 / gatekeeper / qseecomd
+import /init.recovery.qcom_decrypt.rc
+
+on init
+    start overrideprops
+    write /sys/class/backlight/panel0-backlight/brightness 200
+    # Seed temp/battery files before recovery GUI evaluates header widgets.
+    # Battery must be 1..100: legacy monitor uses "-1%" when unread, and the
+    # theme hides tw_battery unless 0 < pct < 101.
+    mkdir /tmp 0777
+    write /tmp/twrp_cpu_temp 0
+    mkdir /tmp/twrp_battery 0755
+    # Temporary seed only (1%); init_thermal replaces it with the fuel gauge
+    # SOC once the ADSP (battery/charger firmware) is up
+    write /tmp/twrp_battery/capacity 1
+    write /tmp/twrp_battery/status Discharging
+    # LineageOS: enable configfs USB; leave gadget creation to init.rc on fs
+    setprop sys.usb.configfs 1
+    # Decrypt bring-up logging. Do NOT sync live OS/vendor security patches —
+    # TWRP keeps 2099-12-31 so Keymaster upgrades wrapped FBE keys. setpatch
+    # true was overwriting that and is unsafe for wrappedkey_v0 metadata decrypt.
+    setprop prepdecrypt.loglevel 2
+    setprop prepdecrypt.setpatch false
+
+# Bring up panel before class_start default launches /system/bin/recovery.
+# First-stage init already loads msm_drm and touch from the 6.6 vendor_boot
+# (/lib/modules/modules.load.recovery, overridden by this ramdisk); this is a
+# sync fallback in case first-stage skipped them.
+on early-boot
+    exec -- /system/bin/load_display.sh
+    wait /dev/dri/card0 10
+    write /sys/class/backlight/panel0-backlight/brightness 200
+
+# Dual-role (otg): peripheral for ADB when PC-attached, host when OTG adapter
+# is used. Forced "peripheral" (Lineage default) blocks USB host / U-disk mount.
+on property:ro.boot.usbcontroller=*
+    setprop sys.usb.controller ${ro.boot.usbcontroller}
+    write /sys/class/udc/${ro.boot.usbcontroller}/device/../mode otg
+
+on fs
+    wait /dev/block/platform/soc/${ro.boot.bootdevice}
+    symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+    # AIDL boot HAL after GPT nodes exist (not at servicemanager.ready).
+    start vendor.boot-qti
+    # qseecomd runs as system — allow RPMB/ION (metadata FBE key unwrap)
+    wait /dev/0:0:0:49476 1
+    chmod 0660 /dev/0:0:0:49476 /dev/0:0:0:49456 /dev/0:0:0:49488 /dev/qseecom /dev/ion
+    chown system system /dev/0:0:0:49476 /dev/0:0:0:49456 /dev/0:0:0:49488 /dev/qseecom /dev/ion
+    # Bring up TEE/keymaster before recovery Decrypt_Data (needs libion in ramdisk)
+    start ensure_decrypt
+
+    # ADSP/PMIC firmware lives on the modem partition. The 6.6 kernel reads
+    # firmware only from firmware_class.path (/vendor/firmware_mnt/image) and
+    # /lib/firmware: it has no user-helper fallback, so mount it where the
+    # kernel looks, as Android does.
+    mkdir /vendor/firmware_mnt
+    mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /vendor/firmware_mnt ro context=u:object_r:firmware_file:s0
+
+    # Persist a mark so we can see from Android whether TWRP second-stage ran
+    mkdir /cache
+    mount ext4 /dev/block/bootdevice/by-name/cache /cache rw
+    exec -- /system/bin/twrp_boot_mark.sh
+
+# Boot the ADSP (battery fuel gauge + charger) once the firmware is mounted.
+# /sys/kernel/boot_adsp comes from xpeng_rproc_boot.ko, loaded in first stage
+# with qcom_q6v5_pas, qti_pmic_glink and qti_battery_charger.
+on post-fs
+    write /sys/kernel/boot_adsp/boot 1
+    start init_thermal
+
+on boot
+    start set_permissive
+    # Fallback if post-fs did not start it (oneshot + lock file: runs once)
+    start init_thermal
+    # Async touch firmware / second pass (display already waited on early-boot)
+    start load_display
+    start runatboot
+    # Default ADB once only. A second none→adb after runatboot soft-disconnects
+    # the already-enumerated gadget; this dwc3 often will not re-enum until
+    # the cable is replugged (host loses adb for ~minute until replug).
+    start enable_adb
+    start ensure_decrypt
+
+service load_display /system/bin/load_display.sh
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
+
+service init_thermal /system/bin/init_thermal.sh
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
+
+service runatboot /system/bin/runatboot.sh
+    oneshot
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+service enable_adb /system/bin/enable_adb.sh
+    oneshot
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+service overrideprops /system/bin/overrideprops.sh
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
+
+service set_permissive /system/bin/set_permissive.sh
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
+
+service ensure_decrypt /system/bin/ensure_decrypt.sh
+    oneshot
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+# Built into recovery as /system/bin/... (prebuilt in recovery/root/system/bin).
+# Start only after servicemanager — AServiceManager_addService CHECK-aborts without VINTF.
+# oneshot: if it still aborts, do NOT crash-loop (that froze the TWRP UI).
+service vendor.qti.vibrator /system/bin/start_vibrator.sh
+    user root
+    group root input
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
+
+on property:init.svc.servicemanager=running
+    start vendor.qti.vibrator
