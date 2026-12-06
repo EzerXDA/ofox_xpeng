@@ -16,7 +16,7 @@ Unofficial OrangeFox Recovery port for XPENG, running on Linux kernel 6.6.
 | Target ROM | Android 17 |
 | Display | 1080 x 2460 |
 | Maintainer | EzerMod |
-| Status | Stable Release Candidate |
+| Status | Stable 1 |
 
 ## Working Features
 
@@ -66,14 +66,13 @@ Unofficial OrangeFox Recovery port for XPENG, running on Linux kernel 6.6.
 - Updated clock positioning.
 - Configured maximum brightness to 2047.
 
-The latest UI and slot-count changes require validation
-in a new recovery build.
+The updated status bar layout has been tested successfully.
 
 ## Known Issues
 
 - Slot switching changes the selected boot slot correctly,
   but the Boot Control HAL may return an operation failure.
-- Latest status bar adjustments require visual verification.
+- Status bar padding and layout have been tested successfully.
 - Extended stability testing is recommended.
 
 ## Build Instructions
