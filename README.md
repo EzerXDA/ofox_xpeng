@@ -58,6 +58,7 @@ Unofficial OrangeFox Recovery port for XPENG, running on Linux kernel 6.6.
 - Resolved infinite loading after sideload.
 - Preserved native Motorola dual-LUN boot control.
 - Corrected A/B slot counting in the Boot Control HAL.
+- Switched UFS XBL boot LUN updates to BSG (`/dev/ufs-bsg0`) so A/B slot switching succeeds cleanly on GKI 6.6 without `scsi_generic`.
 
 ### User Interface
 
@@ -70,8 +71,6 @@ The updated status bar layout has been tested successfully.
 
 ## Known Issues
 
-- Slot switching changes the selected boot slot correctly,
-  but the Boot Control HAL may return an operation failure.
 - Status bar padding and layout have been tested successfully.
 - Extended stability testing is recommended.
 

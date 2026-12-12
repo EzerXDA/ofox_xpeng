@@ -46,10 +46,135 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdint.h>
+#include <endian.h>
+#include <sys/ioctl.h>
+#include <linux/bsg.h>
 #include <cutils/properties.h>
 #include <gpt-utils.h>
 #include <bootloader_message/bootloader_message.h>
 #include <libboot_control/libboot_control.h>
+
+#if __has_include(<scsi/scsi_bsg_ufs.h>)
+#include <scsi/scsi_bsg_ufs.h>
+#else
+#include <linux/types.h>
+struct utp_upiu_header {
+	__be32 dword_0;
+	__be32 dword_1;
+	__be32 dword_2;
+};
+struct utp_upiu_query {
+	__u8 opcode;
+	__u8 idn;
+	__u8 index;
+	__u8 selector;
+	__be16 reserved_osf;
+	__be16 length;
+	__be32 value;
+	__be32 reserved[2];
+};
+struct utp_upiu_req {
+	struct utp_upiu_header header;
+	struct utp_upiu_query qr;
+};
+struct ufs_bsg_request {
+	__u32 msgcode;
+	struct utp_upiu_req upiu_req;
+};
+struct ufs_bsg_reply {
+	int result;
+	__u32 reply_payload_rcv_len;
+	struct utp_upiu_req upiu_rsp;
+};
+#endif
+
+#ifndef SG_IO
+#define SG_IO 0x2285
+#endif
+
+#define XPENG_UFS_UPIU_QUERY_REQ      0x16
+#define XPENG_UFS_QUERY_FUNC_WRITE    0x81
+#define XPENG_UFS_QUERY_OP_WRITE_ATTR 0x04
+#define XPENG_UFS_ATTR_BOOT_LU_EN     0x00
+#define XPENG_UFS_BOOT_LUN_A          1
+#define XPENG_UFS_BOOT_LUN_B          2
+#define XPENG_UFS_DWORD(b3, b2, b1, b0) \
+	htobe32((static_cast<uint32_t>(b3) << 24) | \
+	        (static_cast<uint32_t>(b2) << 16) | \
+	        (static_cast<uint32_t>(b1) << 8)  | \
+	        static_cast<uint32_t>(b0))
+
+static int xpeng_set_ufs_boot_lun_bsg(uint8_t boot_lun_id)
+{
+	static const char *const kBsgPaths[] = {
+		"/dev/ufs-bsg0",
+		"/dev/ufs-bsg",
+		"/dev/bsg/ufs-bsg0",
+	};
+	const char *dev_path = NULL;
+	struct stat st;
+	for (const char *path : kBsgPaths) {
+		if (stat(path, &st) == 0) {
+			dev_path = path;
+			break;
+		}
+	}
+	if (!dev_path) {
+		return -ENOENT;
+	}
+
+	int fd = open(dev_path, O_RDWR);
+	if (fd < 0) {
+		int err = errno;
+		ALOGE("%s: Unable to open %s (%s)", __func__, dev_path, strerror(err));
+		return -err;
+	}
+
+	struct ufs_bsg_request req;
+	struct ufs_bsg_reply rsp;
+	struct sg_io_v4 sg_io;
+	memset(&req, 0, sizeof(req));
+	memset(&rsp, 0, sizeof(rsp));
+	memset(&sg_io, 0, sizeof(sg_io));
+
+	req.msgcode = XPENG_UFS_UPIU_QUERY_REQ;
+	req.upiu_req.header.dword_0 = XPENG_UFS_DWORD(XPENG_UFS_UPIU_QUERY_REQ, 0, 0, 0);
+	req.upiu_req.header.dword_1 = XPENG_UFS_DWORD(0, XPENG_UFS_QUERY_FUNC_WRITE, 0, 0);
+	req.upiu_req.header.dword_2 = XPENG_UFS_DWORD(0, 0, 0, 0);
+	req.upiu_req.qr.opcode = XPENG_UFS_QUERY_OP_WRITE_ATTR;
+	req.upiu_req.qr.idn = XPENG_UFS_ATTR_BOOT_LU_EN;
+	req.upiu_req.qr.length = htobe16(0);
+	req.upiu_req.qr.value = htobe32(static_cast<uint32_t>(boot_lun_id));
+
+	sg_io.guard = 'Q';
+	sg_io.protocol = BSG_PROTOCOL_SCSI;
+	sg_io.subprotocol = BSG_SUB_PROTOCOL_SCSI_TRANSPORT;
+	sg_io.request_len = sizeof(req);
+	sg_io.request = static_cast<__u64>(reinterpret_cast<uintptr_t>(&req));
+	sg_io.response = static_cast<__u64>(reinterpret_cast<uintptr_t>(&rsp));
+	sg_io.max_response_len = sizeof(rsp);
+
+	int ret = ioctl(fd, SG_IO, &sg_io);
+	if (ret != 0) {
+		int err = errno;
+		ALOGE("%s: SG_IO ioctl failed on %s (ret=%d, errno=%d, lld=%d)",
+		      __func__, dev_path, ret, err, rsp.result);
+		close(fd);
+		return -1;
+	}
+	if (sg_io.info || rsp.result) {
+		ALOGE("%s: SG_IO reply error on %s (dev=0x%x, trans=0x%x, drv=0x%x, lld=%d)",
+		      __func__, dev_path, sg_io.device_status, sg_io.transport_status,
+		      sg_io.driver_status, rsp.result);
+		close(fd);
+		return -EAGAIN;
+	}
+
+	close(fd);
+	ALOGI("%s: Switched UFS boot LUN to %u via %s", __func__, boot_lun_id, dev_path);
+	return 0;
+}
 
 /* xpeng keeps slot A on sdd and slot B on sdf. CAF AB_PTN_LIST misses several
  * firmware images whose type GUIDs ABL actually follows. shrm lives on the
@@ -672,18 +797,29 @@ int set_active_boot_slot(unsigned slot)
 		}
 	}
 	if (is_ufs) {
+		uint8_t boot_lun_id = 0;
+		enum boot_chain chain = NORMAL_BOOT;
 		if (!strncmp(slot_suffix_arr[slot], AB_SLOT_A_SUFFIX,
 					strlen(AB_SLOT_A_SUFFIX))){
 			//Set xbl_a as the boot lun
-			rc = gpt_utils_set_xbl_boot_partition(NORMAL_BOOT);
+			boot_lun_id = XPENG_UFS_BOOT_LUN_A;
+			chain = NORMAL_BOOT;
 		} else if (!strncmp(slot_suffix_arr[slot], AB_SLOT_B_SUFFIX,
 					strlen(AB_SLOT_B_SUFFIX))){
 			//Set xbl_b as the boot lun
-			rc = gpt_utils_set_xbl_boot_partition(BACKUP_BOOT);
+			boot_lun_id = XPENG_UFS_BOOT_LUN_B;
+			chain = BACKUP_BOOT;
 		} else {
 			//Something has gone terribly terribly wrong
 			ALOGE("%s: Unknown slot suffix!", __func__);
 			goto error;
+		}
+		// GKI 6.6 omits CONFIG_CHR_DEV_SG (/sys/block/.../scsi_generic) and
+		// uses UFS BSG (/dev/ufs-bsg0). Switch boot LUN via BSG directly,
+		// falling back to legacy sg gpt-utils only if no BSG node exists.
+		rc = xpeng_set_ufs_boot_lun_bsg(boot_lun_id);
+		if (rc == -ENOENT) {
+			rc = gpt_utils_set_xbl_boot_partition(chain);
 		}
 		if (rc) {
 			ALOGE("%s: Failed to switch xbl boot partition",
