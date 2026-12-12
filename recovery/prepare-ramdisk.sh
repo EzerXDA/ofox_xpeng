@@ -4,8 +4,14 @@ set -euo pipefail
 ROOT=""
 if [[ -n "${1:-}" && -d "${1}" ]]; then
   ROOT="$1"
+elif [[ -n "${TARGET_RECOVERY_ROOT_OUT:-}" && -d "${TARGET_RECOVERY_ROOT_OUT}" ]]; then
+  ROOT="${TARGET_RECOVERY_ROOT_OUT}"
 elif [[ -n "${OUT:-}" && -d "${OUT}/recovery/root" ]]; then
   ROOT="${OUT}/recovery/root"
+elif [[ -n "${OUT_DIR:-}" && -d "${OUT_DIR}/target/product/xpeng/recovery/root" ]]; then
+  ROOT="${OUT_DIR}/target/product/xpeng/recovery/root"
+elif [[ -d out-ofox/target/product/xpeng/recovery/root ]]; then
+  ROOT="out-ofox/target/product/xpeng/recovery/root"
 elif [[ -d out/target/product/xpeng/recovery/root ]]; then
   ROOT="out/target/product/xpeng/recovery/root"
 else
