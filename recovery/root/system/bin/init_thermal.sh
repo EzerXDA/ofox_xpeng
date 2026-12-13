@@ -18,7 +18,11 @@ if [ -f /tmp/init_thermal.lock ]; then
 fi
 echo $$ > /tmp/init_thermal.lock
 
-FW_MNT=/vendor/firmware_mnt
+KVER=$(uname -r 2>/dev/null || echo "")
+case "$KVER" in
+	5.4*) FW_MNT=/firmware ;;
+	*)    FW_MNT=/vendor/firmware_mnt ;;
+esac
 TEMP_FILE=/tmp/twrp_cpu_temp
 BATT_DIR=/tmp/twrp_battery
 BATT_CAP=$BATT_DIR/capacity
@@ -300,38 +304,57 @@ while [ "$_i" -lt 50 ]; do
 	_i=$((_i + 1))
 done
 
-# XPENG 6.6: initialize QMI transport before enabling SMP2P.
-# Load only after modem firmware is mounted.
-
-load_xpeng_module() {
-    [ -d "/sys/module/$2" ] && return 0
-
-    if insmod "/lib/modules/$1"; then
-        echo "xpeng: loaded $1" > /dev/kmsg
-        return 0
-    fi
-
-    echo "xpeng: failed to load $1" > /dev/kmsg
-    return 1
-}
-
-if ensure_modem_firmware; then
-    if load_xpeng_module qrtr.ko qrtr &&
-       load_xpeng_module qrtr-smd.ko qrtr_smd &&
-       load_xpeng_module smp2p.ko smp2p; then
-
-        if [ ! -L /sys/bus/platform/devices/17300000.remoteproc-adsp/driver ]; then
-            echo 17300000.remoteproc-adsp > /sys/bus/platform/drivers_probe
-        fi
-    fi
-fi
-
-# Fallback only: init.recovery.qcom.rc boots the ADSP on post-fs. Writing
-# boot_adsp again while it runs would just take another rproc reference.
-if ! adsp_running && wait_for /sys/kernel/boot_adsp/boot 80; then
-	sleep 1
-	adsp_running || echo 1 > /sys/kernel/boot_adsp/boot
-fi
+# Kernel-specific ADSP/battery bring-up after modem firmware is mounted.
+case "$KVER" in
+	5.4*)
+		MODULE_PATH=/vendor/lib/modules
+		[ -d "$MODULE_PATH" ] || MODULE_PATH=/lib/modules
+		[ -d "$MODULE_PATH" ] || MODULE_PATH=/sbin/modules
+		load_54() {
+			[ -f "$MODULE_PATH/$1" ] || return 0
+			insmod "$MODULE_PATH/$1" 2>/dev/null \
+				|| insmod -f "$MODULE_PATH/$1" 2>/dev/null \
+				|| true
+		}
+		load_54 q6_pdr_dlkm.ko
+		load_54 q6_notifier_dlkm.ko
+		load_54 snd_event_dlkm.ko
+		load_54 apr_dlkm.ko
+		load_54 adsp_loader_dlkm.ko
+		load_54 mmi_info.ko
+		load_54 bm_adsp_ulog.ko
+		load_54 mmi_charger.ko
+		load_54 qti_glink_charger.ko
+		if wait_for /sys/kernel/boot_adsp/boot 80; then
+			echo 1 > /sys/kernel/boot_adsp/boot
+		fi
+		;;
+	*)
+		# XPENG 6.6: initialize QMI transport before enabling SMP2P.
+		load_xpeng_module() {
+			[ -d "/sys/module/$2" ] && return 0
+			if insmod "/lib/modules/$1"; then
+				echo "xpeng: loaded $1" > /dev/kmsg
+				return 0
+			fi
+			echo "xpeng: failed to load $1" > /dev/kmsg
+			return 1
+		}
+		if ensure_modem_firmware; then
+			if load_xpeng_module qrtr.ko qrtr &&
+			   load_xpeng_module qrtr-smd.ko qrtr_smd &&
+			   load_xpeng_module smp2p.ko smp2p; then
+				if [ ! -L /sys/bus/platform/devices/17300000.remoteproc-adsp/driver ]; then
+					echo 17300000.remoteproc-adsp > /sys/bus/platform/drivers_probe
+				fi
+			fi
+		fi
+		if ! adsp_running && wait_for /sys/kernel/boot_adsp/boot 80; then
+			sleep 1
+			adsp_running || echo 1 > /sys/kernel/boot_adsp/boot
+		fi
+		;;
+esac
 wait_for /sys/class/power_supply/battery 100 || true
 # Extra settle for capacity after psy appears
 _i=0

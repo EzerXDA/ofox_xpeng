@@ -4,9 +4,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Recovery for Motorola xpeng on the 6.6 kernel port (Evolution X 17.0 / LineageOS 6.6 layout).
+# Recovery for Motorola xpeng — unified dual-kernel tree (Linux 6.6 & 5.4).
+# Select kernel via XPENG_KERNEL=6.6 (default) or XPENG_KERNEL=5.4.
 # Build: OrangeFox fox_16.0 (see README.md / .github/workflows).
 #
+XPENG_KERNEL ?= 6.6
+ifeq ($(filter 5.4 6.6,$(XPENG_KERNEL)),)
+$(error Unsupported XPENG_KERNEL='$(XPENG_KERNEL)'; expected 5.4 or 6.6)
+endif
 
 DEVICE_PATH := device/motorola/xpeng
 
@@ -55,8 +60,7 @@ TARGET_SCREEN_WIDTH := 1080
 TARGET_SCREEN_HEIGHT := 2460
 TARGET_SCREEN_DENSITY := 400
 
-# Kernel — prebuilt 6.6.144 Image from the 6.6 port boot.img. Must match the
-# modules on the flashed vendor_boot (first-stage loads them in recovery).
+# Kernel — prebuilt Image matching the flashed vendor_boot/dtbo (5.4 or 6.6).
 BOARD_BOOT_HEADER_VERSION := 3
 BOARD_KERNEL_BASE := 0x00000000
 BOARD_KERNEL_PAGESIZE := 4096
@@ -64,9 +68,11 @@ BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_ARGS += --base $(BOARD_KERNEL_BASE)
 BOARD_MKBOOTIMG_ARGS += --pagesize $(BOARD_KERNEL_PAGESIZE)
-# Same as the 6.6 vendor_boot cmdline (lpm_levels is a 5.4-only parameter).
 BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200n8 androidboot.hardware=qcom androidboot.console=ttyMSM0
 BOARD_KERNEL_CMDLINE += androidboot.memcg=1
+ifeq ($(XPENG_KERNEL),5.4)
+BOARD_KERNEL_CMDLINE += lpm_levels.sleep_disabled=1
+endif
 BOARD_KERNEL_CMDLINE += service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3
 BOARD_KERNEL_CMDLINE += swiotlb=0 loop.max_part=7 cgroup.memory=nokmem,nosocket
 BOARD_KERNEL_CMDLINE += pcie_ports=compat iptable_raw.raw_before_defrag=1
@@ -75,17 +81,25 @@ BOARD_KERNEL_CMDLINE += firmware_class.path=/vendor/firmware_mnt/image
 BOARD_KERNEL_CMDLINE += androidboot.hab.product=xpeng
 
 TARGET_FORCE_PREBUILT_KERNEL := true
-TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/kernel
-# dtbo.img kept under prebuilt/ for optional flashing; DTBO is its own partition
-# on this device (do not embed into recovery-as-boot).
-# DTB lives in vendor_boot (see prebuilt/dtb).
-# Early modules remain in vendor_boot. The recovery ramdisk adds the
-# matching vendor_dlkm dependencies needed for ADSP and charging.
+TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/$(XPENG_KERNEL)/kernel
+# dtbo.img kept under prebuilt/$(XPENG_KERNEL)/ for optional flashing; DTBO is
+# its own partition on this device (do not embed into recovery-as-boot).
+# DTB lives in vendor_boot (see prebuilt/$(XPENG_KERNEL)/dtb).
 
 # Recovery-as-boot needs LZ4 support and the xpeng overlay before packaging.
 BOARD_RAMDISK_USE_LZ4 := true
+ifeq ($(XPENG_KERNEL),5.4)
+# Motokernel 5.4 fails to unpack oversized initramfs; trim non-essential bins.
+TW_NO_EXFAT := true
+TW_NO_EXFAT_FUSE := true
+TW_EXCLUDE_TZDATA := true
+TWRP_INCLUDE_LOGCAT := false
+TARGET_USES_LOGD := false
+TW_INCLUDE_REPACKTOOLS := false
+else
 TW_INCLUDE_REPACKTOOLS := true
-BOARD_RECOVERY_IMAGE_PREPARE := $(DEVICE_PATH)/recovery/prepare-ramdisk.sh
+endif
+BOARD_RECOVERY_IMAGE_PREPARE := $(DEVICE_PATH)/recovery/prepare-ramdisk-$(XPENG_KERNEL).sh
 
 # Partitions (LineageOS 23.2 BoardConfig)
 BOARD_FLASH_BLOCK_SIZE := 262144
@@ -187,7 +201,7 @@ endif
 # TWRP Configuration
 _empty :=
 _space := $(_empty) $(_empty)
-TW_DEVICE_VERSION := 0_6.6_by$(_space)AURAXX
+TW_DEVICE_VERSION := 0_$(XPENG_KERNEL)_by$(_space)EzerMod
 TW_THEME := portrait_hdpi
 TW_EXTRA_LANGUAGES := false
 # Keep screen on at boot so a failed touch/display bring-up is not mistaken for a

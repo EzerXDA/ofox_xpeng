@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Stage xpeng service, module and firmware files before ramdisk packaging.
+# Supports both Linux 6.6 and Linux 5.4 (selected via $1 or XPENG_KERNEL).
 set -euo pipefail
+
+KVER="${XPENG_KERNEL:-6.6}"
+if [[ "${1:-}" == "5.4" || "${1:-}" == "6.6" ]]; then
+  KVER="$1"
+  shift
+fi
+
 ROOT=""
 if [[ -n "${1:-}" && -d "${1}" ]]; then
   ROOT="$1"
@@ -18,7 +26,12 @@ else
   echo "prepare-ramdisk: recovery root not found (arg='${1:-}' OUT='${OUT:-}' cwd=$PWD)" >&2
   exit 1
 fi
-DT_ROOT="$(cd "$(dirname "$0")/root" && pwd)"
+
+DT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DT_ROOT="$DT_DIR/root"
+MOD_SRC="$DT_DIR/modules/$KVER"
+
+echo "xpeng prepare-ramdisk: kernel=$KVER root=$ROOT"
 
 # Wrap update_engine_sideload so forged 2099 SPL (Keymaster decrypt) does not
 # look like an OTA security-patch downgrade → BCB --wipe_data / powerwash.
@@ -48,7 +61,7 @@ if [[ -f "$DT_ROOT/system/etc/init/android.hardware.boot-service.qti.recovery.rc
   cp -f "$DT_ROOT/system/etc/init/android.hardware.boot-service.qti.recovery.rc" \
     "$ROOT/system/etc/init/android.hardware.boot-service.qti.recovery.rc"
 fi
-# TWRP still copies HIDL boot-hal-1-2; drop it so nothing mmaps vendor HALs.
+# TWRP/OrangeFox may still copy HIDL boot-hal-1-2; drop it so nothing mmaps vendor HALs.
 rm -f \
   "$ROOT"/system/etc/init/android.hardware.boot@1.0-service.rc \
   "$ROOT"/system/etc/init/android.hardware.boot@1.1-service.rc \
@@ -77,11 +90,23 @@ else
   echo "xpeng prepare-ramdisk: WARNING missing android.hardware.boot-service.qti.recovery" >&2
 fi
 
-# The vendor ramdisk provides the early drivers. Add the 6.6 vendor_dlkm
-# supplements and the merged dependency and recovery load lists.
-mkdir -p "$ROOT/lib/modules"
-install -m 0644 "$DT_ROOT/lib/modules/"*.ko \
-  "$DT_ROOT/lib/modules/"modules.{dep,softdep,load.recovery} "$ROOT/lib/modules/"
+# Kernel-specific module staging:
+# - 6.6: vendor_dlkm supplements in /lib/modules
+# - 5.4: Motokernel recovery modules in /vendor/lib/modules (without msm_drm.ko)
+rm -rf "$ROOT/lib/modules" "$ROOT/vendor/lib/modules"
+if [[ "$KVER" == "5.4" ]]; then
+  mkdir -p "$ROOT/vendor/lib/modules"
+  if [[ -d "$MOD_SRC" ]]; then
+    cp -a "$MOD_SRC/." "$ROOT/vendor/lib/modules/"
+    rm -f "$ROOT/vendor/lib/modules/msm_drm.ko"
+  fi
+else
+  mkdir -p "$ROOT/lib/modules"
+  if [[ -d "$MOD_SRC" ]]; then
+    install -m 0644 "$MOD_SRC/"*.ko \
+      "$MOD_SRC/"modules.{dep,softdep,load.recovery} "$ROOT/lib/modules/"
+  fi
+fi
 
 if [[ -d "$DT_ROOT/vendor/firmware" ]]; then
   mkdir -p "$ROOT/vendor"
@@ -128,3 +153,37 @@ if [[ -f "$DT_ROOT/system/lib64/libexpat.so" ]]; then
   chmod 0644 "$ROOT/system/lib64/libexpat.so"
 fi
 
+# Motokernel 5.4 initramfs size budget: trim unused AOSP recovery PNGs and strip ELFs.
+if [[ "$KVER" == "5.4" ]]; then
+  rm -f \
+    "$ROOT"/res/images/*_text.png \
+    "$ROOT"/res/images/loop*.png \
+    "$ROOT"/system/bin/logd \
+    "$ROOT"/system/bin/logcat \
+    "$ROOT"/system/bin/update_verifier \
+    "$ROOT"/system/bin/fastbootd \
+    "$ROOT"/system/lib64/libclang_rt.ubsan_standalone-aarch64-android.so
+
+  STRIP_BIN=""
+  for c in \
+    "${ANDROID_HOST_OUT:-}/bin/llvm-strip" \
+    "${ANDROID_BUILD_TOP:-}/out/host/linux-x86/bin/llvm-strip" \
+    "${OUT_DIR:-out}/host/linux-x86/bin/llvm-strip" \
+    llvm-strip strip
+  do
+    if [[ -x "$c" ]] || command -v "$c" >/dev/null 2>&1; then
+      STRIP_BIN=$(command -v "$c" 2>/dev/null || echo "$c")
+      [[ -x "$c" ]] && STRIP_BIN="$c"
+      break
+    fi
+  done
+  if [[ -n "$STRIP_BIN" && -x "$STRIP_BIN" ]]; then
+    echo "xpeng prepare-ramdisk: stripping ELFs for 5.4 ramdisk budget ($STRIP_BIN)"
+    while IFS= read -r -d '' f; do
+      [[ "$(file -b "$f" 2>/dev/null || true)" == *ELF* ]] || continue
+      "$STRIP_BIN" --strip-unneeded "$f" 2>/dev/null || true
+    done < <(find "$ROOT" \( -type f -name '*.so' -o -type f -path '*/bin/*' -o -type f -path '*/sbin/*' \) -print0 2>/dev/null)
+  fi
+fi
+
+echo "xpeng prepare-ramdisk ($KVER): $(du -sh "$ROOT" | awk '{print $1}')"

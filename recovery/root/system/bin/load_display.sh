@@ -10,9 +10,21 @@
 # init (no recovery GUI, no enable_adb) until it returns.
 #
 
+KVER=$(uname -r 2>/dev/null || echo "")
+
 load() {
-	[ -f "/lib/modules/$1" ] || return 0
-	insmod "/lib/modules/$1" 2>/dev/null || true
+	for MOD in /vendor/lib/modules /lib/modules /sbin/modules; do
+		[ -f "$MOD/$1" ] || continue
+		case "$KVER" in
+			5.4*)
+				insmod "$MOD/$1" 2>/dev/null || insmod -f "$MOD/$1" 2>/dev/null || true
+				;;
+			*)
+				insmod "$MOD/$1" 2>/dev/null || true
+				;;
+		esac
+		return 0
+	done
 	return 0
 }
 

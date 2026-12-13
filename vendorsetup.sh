@@ -29,7 +29,8 @@ if [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
 	export FOX_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"
 	export FOX_RECOVERY_VENDOR_PARTITION="/dev/block/mapper/vendor"
 
-	# Prebuilt 6.6 Image (prebuilt/kernel)
+	# Prebuilt kernel (5.4 or 6.6, selected via XPENG_KERNEL)
+	export XPENG_KERNEL="${XPENG_KERNEL:-6.6}"
 	export OF_FORCE_PREBUILT_KERNEL=1
 
 	# Decryption: QTI Keymaster 4.1 (qseecomd + keymaster@4.1-service-qti)
@@ -68,6 +69,6 @@ if [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
 	export FOX_DELETE_AROMAFM=1
 	export FOX_DELETE_MAGISK_ADDON=1
 
-	export OF_MAINTAINER="${OF_MAINTAINER:-xpeng 6.6}"
+	export OF_MAINTAINER="${OF_MAINTAINER:-EzerMod (${XPENG_KERNEL})}"
 	export FOX_MAINTAINER_PATCH_VERSION="${FOX_MAINTAINER_PATCH_VERSION:-1}"
 fi

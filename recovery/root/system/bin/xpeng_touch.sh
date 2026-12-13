@@ -14,22 +14,43 @@
 # (Cmd 0x72) which nvt_mmi_post_resume would send on the first unblank.
 #
 
+KVER=$(uname -r 2>/dev/null || echo "")
 touch_class_path=/sys/class/touchscreen
 firmware_file="novatek_ts-NT36675-21101302-6044-xpeng.bin"
 dt_firmware_file="tm_novatek_ts_fw.bin"
 
 load() {
-	[ -f "/lib/modules/$1" ] || return 0
-	insmod "/lib/modules/$1" 2>/dev/null || true
+	for p in /vendor/lib/modules /lib/modules /sbin/modules; do
+		[ -f "$p/$1" ] || continue
+		case "$KVER" in
+			5.4*)
+				insmod "$p/$1" 2>/dev/null || insmod -f "$p/$1" 2>/dev/null || true
+				;;
+			*)
+				insmod "$p/$1" 2>/dev/null || true
+				;;
+		esac
+		return 0
+	done
 	return 0
 }
 
-# exFAT is built into the 6.6 kernel (CONFIG_EXFAT_FS=y).
+# 5.4 needs exfat.ko + qpnp_adaptive_charge.ko; 6.6 has exFAT built in.
+case "$KVER" in
+	5.4*)
+		load exfat.ko
+		;;
+esac
 
-# Minimal mmi stack for touch (ADSP/battery: init.recovery.qcom.rc)
+# Minimal mmi stack for touch (ADSP/battery via init_thermal.sh)
 load mmi_info.ko
 load mmi_annotate.ko
 load mmi_relay.ko
+case "$KVER" in
+	5.4*)
+		load qpnp_adaptive_charge.ko
+		;;
+esac
 load sensors_class.ko
 
 # --- touch (needs msm_drm stub for panel notifier) ---
