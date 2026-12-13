@@ -18,6 +18,8 @@ elif [[ -n "${OUT:-}" && -d "${OUT}/recovery/root" ]]; then
   ROOT="${OUT}/recovery/root"
 elif [[ -n "${OUT_DIR:-}" && -d "${OUT_DIR}/target/product/xpeng/recovery/root" ]]; then
   ROOT="${OUT_DIR}/target/product/xpeng/recovery/root"
+elif [[ -d "out-ofox-${KVER}/target/product/xpeng/recovery/root" ]]; then
+  ROOT="out-ofox-${KVER}/target/product/xpeng/recovery/root"
 elif [[ -d out-ofox/target/product/xpeng/recovery/root ]]; then
   ROOT="out-ofox/target/product/xpeng/recovery/root"
 elif [[ -d out/target/product/xpeng/recovery/root ]]; then
