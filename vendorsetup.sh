@@ -61,11 +61,15 @@ if [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
 	export OF_WIPE_METADATA_AFTER_DATAFORMAT=1
 	export OF_LOOP_DEVICE_ERRORS_TO_LOG=1
 
-	# Ramdisk budget: keep the boot ramdisk close to the Lineage one (~20 MB
-	# lz4 / ~40 MB unpacked); the 5.4 tree hit unpack failures above that.
-	# Do NOT use OF_USE_LZMA_COMPRESSION: the 6.6 kernel has no RD_LZMA.
-	# lz4 ramdisk, as the official OrangeFox QTI trees (kernel has RD_LZ4).
-	export OF_USE_LZ4_COMPRESSION=1
+	# Ramdisk budget:
+	# - 6.6 uses LZ4 (kernel has RD_LZ4 and no 32MB compressed cap).
+	# - 5.4 uses gzip so ramdisk stays ~20-22MB (LZ4 hit 34MB > Motokernel 5.4 cap).
+	# Do NOT use OF_USE_LZMA_COMPRESSION: neither kernel has RD_LZMA.
+	if [ "$XPENG_KERNEL" = "5.4" ]; then
+		unset OF_USE_LZ4_COMPRESSION
+	else
+		export OF_USE_LZ4_COMPRESSION=1
+	fi
 	export FOX_DELETE_AROMAFM=1
 	export FOX_DELETE_MAGISK_ADDON=1
 

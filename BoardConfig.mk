@@ -86,10 +86,14 @@ TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/$(XPENG_KERNEL)/kernel
 # its own partition on this device (do not embed into recovery-as-boot).
 # DTB lives in vendor_boot (see prebuilt/$(XPENG_KERNEL)/dtb).
 
-# Recovery-as-boot needs LZ4 support and the xpeng overlay before packaging.
-BOARD_RAMDISK_USE_LZ4 := true
+# Recovery-as-boot ramdisk packaging:
+# - 6.6: LZ4 ramdisk (fast unpack, no 32MB compressed cap)
+# - 5.4: gzip + trimmed bins/terminfo/languages so compressed ramdisk stays
+#   well under Motokernel 5.4 / ABL's ~32MB limit (~20-22MB vs 34MB LZ4).
 ifeq ($(XPENG_KERNEL),5.4)
-# Motokernel 5.4 fails to unpack oversized initramfs; trim non-essential bins.
+BOARD_RAMDISK_USE_LZ4 := false
+TW_EXCLUDE_NANO := true
+TW_NO_NETWORK := true
 TW_NO_EXFAT := true
 TW_NO_EXFAT_FUSE := true
 TW_EXCLUDE_TZDATA := true
@@ -97,6 +101,7 @@ TWRP_INCLUDE_LOGCAT := false
 TARGET_USES_LOGD := false
 TW_INCLUDE_REPACKTOOLS := false
 else
+BOARD_RAMDISK_USE_LZ4 := true
 TW_INCLUDE_REPACKTOOLS := true
 endif
 BOARD_RECOVERY_IMAGE_PREPARE := $(DEVICE_PATH)/recovery/prepare-ramdisk-$(XPENG_KERNEL).sh

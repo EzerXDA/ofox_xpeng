@@ -155,11 +155,35 @@ if [[ -f "$DT_ROOT/system/lib64/libexpat.so" ]]; then
   chmod 0644 "$ROOT/system/lib64/libexpat.so"
 fi
 
-# Motokernel 5.4 initramfs size budget: trim unused AOSP recovery PNGs and strip ELFs.
+# Motokernel 5.4 initramfs size budget: trim terminfo (12MB), extra languages,
+# nano/network bins, unused AOSP recovery PNGs, and strip ELFs.
 if [[ "$KVER" == "5.4" ]]; then
-  rm -f \
+  if [[ -d "$ROOT/system/etc/terminfo" ]]; then
+    find "$ROOT/system/etc/terminfo" -type f \
+      ! -name 'linux' ! -name 'xterm' ! -name 'xterm-256color' ! -name 'dumb' ! -name 'vt100' \
+      -delete 2>/dev/null || true
+    find "$ROOT/system/etc/terminfo" -type d -empty -delete 2>/dev/null || true
+  fi
+  if [[ -d "$ROOT/twres/languages" ]]; then
+    find "$ROOT/twres/languages" -type f -name '*.xml' \
+      ! -name 'en.xml' ! -name 'pt_BR.xml' ! -name 'pt_PT.xml' ! -name 'es.xml' ! -name 'zh_CN.xml' \
+      -delete 2>/dev/null || true
+  fi
+  rm -rf \
+    "$ROOT"/ramdisk-files.txt \
+    "$ROOT"/ramdisk-files.sha256sum \
+    "$ROOT"/system/etc/nano \
+    "$ROOT"/system/etc/microhttpd_webui \
+    "$ROOT"/system/etc/init/ttyd.rc \
+    "$ROOT"/system/etc/init/microhttpd.rc \
     "$ROOT"/res/images/*_text.png \
     "$ROOT"/res/images/loop*.png \
+    "$ROOT"/system/bin/nano \
+    "$ROOT"/system/bin/ttyd \
+    "$ROOT"/system/bin/microhttpd \
+    "$ROOT"/system/bin/exfat-fuse \
+    "$ROOT"/system/bin/mkexfatfs \
+    "$ROOT"/system/bin/fsckexfat \
     "$ROOT"/system/bin/logd \
     "$ROOT"/system/bin/logcat \
     "$ROOT"/system/bin/update_verifier \
@@ -171,11 +195,11 @@ if [[ "$KVER" == "5.4" ]]; then
     "${ANDROID_HOST_OUT:-}/bin/llvm-strip" \
     "${ANDROID_BUILD_TOP:-}/out/host/linux-x86/bin/llvm-strip" \
     "${OUT_DIR:-out}/host/linux-x86/bin/llvm-strip" \
-    llvm-strip strip
+    prebuilts/clang/host/linux-x86/clang-*/bin/llvm-strip \
+    llvm-strip
   do
-    if [[ -x "$c" ]] || command -v "$c" >/dev/null 2>&1; then
-      STRIP_BIN=$(command -v "$c" 2>/dev/null || echo "$c")
-      [[ -x "$c" ]] && STRIP_BIN="$c"
+    if [[ -x "$c" ]]; then
+      STRIP_BIN="$c"
       break
     fi
   done
