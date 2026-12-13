@@ -91,7 +91,7 @@ TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/$(XPENG_KERNEL)/kernel
 # - 5.4: gzip + trimmed bins/terminfo/languages so compressed ramdisk stays
 #   well under Motokernel 5.4 / ABL's ~32MB limit (~20-22MB vs 34MB LZ4).
 ifeq ($(XPENG_KERNEL),5.4)
-BOARD_RAMDISK_USE_LZ4 := false
+# Leave BOARD_RAMDISK_USE_LZ4 unset so AOSP/OrangeFox packs with gzip (~21MB).
 TW_EXCLUDE_NANO := true
 TW_NO_NETWORK := true
 TW_NO_EXFAT := true

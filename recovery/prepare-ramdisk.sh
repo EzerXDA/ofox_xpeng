@@ -94,13 +94,14 @@ fi
 
 # Kernel-specific module staging:
 # - 6.6: vendor_dlkm supplements in /lib/modules
-# - 5.4: Motokernel recovery modules in /vendor/lib/modules (without msm_drm.ko)
+# - 5.4: self-contained Motokernel recovery modules in /vendor/lib/modules
+#   (including msm_drm.ko so display works on ANY 5.4 ROM regardless of
+#   vendor_boot vermagic, e.g. RisingOS/Lineage/Stock 5.4).
 rm -rf "$ROOT/lib/modules" "$ROOT/vendor/lib/modules"
 if [[ "$KVER" == "5.4" ]]; then
   mkdir -p "$ROOT/vendor/lib/modules"
   if [[ -d "$MOD_SRC" ]]; then
     cp -a "$MOD_SRC/." "$ROOT/vendor/lib/modules/"
-    rm -f "$ROOT/vendor/lib/modules/msm_drm.ko"
   fi
 else
   mkdir -p "$ROOT/lib/modules"
