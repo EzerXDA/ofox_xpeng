@@ -62,9 +62,13 @@ on fs
 
     # ADSP/PMIC firmware lives on the modem partition. Mount at /firmware
     # (outside /vendor so Format Data / Unmap_Super_Devices can cleanly unmount
-    # /vendor), matching firmware_class.path=/firmware/image.
+    # /vendor), override firmware_class.path (vendor_boot cmdline still sets
+    # /vendor/firmware_mnt/image), and symlink /vendor/firmware_mnt -> /firmware
+    # for qseecomd TA lookups without creating a submount under /vendor.
     mkdir /firmware
     mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
+    write /sys/module/firmware_class/parameters/path /firmware/image
+    symlink /firmware /vendor/firmware_mnt
 
     # Persist a mark so we can see from Android whether TWRP second-stage ran
     mkdir /cache
