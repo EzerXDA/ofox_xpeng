@@ -197,7 +197,7 @@ TW_INPUT_BLACKLIST := "hbtp_vm"
 TW_USE_TOOLBOX := true
 # Encrypted backups (openaes): needed a C23 patch on the twrp-16.0 source
 # (patches/0011), which OrangeFox's bootable/recovery may lack. Off for now.
-TW_EXCLUDE_ENCRYPTED_BACKUPS := true
+# TW_EXCLUDE_ENCRYPTED_BACKUPS := true
 TARGET_RECOVERY_QCOM_RTC_FIX := true
 TW_DEFAULT_TIMEZONE := CST-8
 TW_USE_LEGACY_BATTERY_SERVICES := true
