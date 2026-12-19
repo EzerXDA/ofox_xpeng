@@ -2,6 +2,5 @@
 softdep smem pre: qcom_hwspinlock
 softdep dwc3_msm pre: phy-generic phy-msm-snps-hs phy-msm-ssusb-qmp eud
 softdep pinctrl_msm pre: qcom-pdc
+softdep msm_drm pre: qti-fixed-regulator msm_gpi i2c-msm-geni leds_aw99703
 softdep sched_walt pre: socinfo
-softdep ion_compat pre: qcom_dma_heaps
-softdep xpeng_rproc_boot pre: qcom_q6v5_pas

@@ -49,6 +49,7 @@ hwkm.ko
 qcom_ice.ko
 ufshcd-crypto-qti.ko
 ufs-qcom.ko
+sg.ko
 msm_gpi.ko
 i2c-msm-geni.ko
 redriver.ko
@@ -78,7 +79,6 @@ mmi_info.ko
 touchscreen_mmi.ko
 nova_0flash_mmi.ko
 qcom_dma_heaps.ko
-ion_compat.ko
 qseecom_dlkm.ko
 qcom_q6v5_pas.ko
 qti_pmic_glink.ko
