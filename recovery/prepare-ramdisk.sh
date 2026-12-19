@@ -71,9 +71,15 @@ if [[ -f "$DT_ROOT/system/bin/preformatdata.sh" ]]; then
   cp -f "$DT_ROOT/system/bin/preformatdata.sh" "$ROOT/system/bin/preformatdata.sh"
   chmod 0755 "$ROOT/system/bin/preformatdata.sh"
 fi
-# Ensure vendor/lib64/libion.so also uses the source-built dma-heap fallback
-# (kernel 6.6 gdcc056659e5f drops ion_compat.ko / /dev/ion).
-if [[ -f "$ROOT/system/lib64/libion.so" ]]; then
+# Ensure both system/lib64/libion.so and vendor/lib64/libion.so use the
+# source-built dma-heap fallback (kernel 6.6 gdcc056659e5f drops /dev/ion).
+PRODUCT_DIR="$(cd "$ROOT/../.." && pwd)"
+if [[ -f "$PRODUCT_DIR/system/lib64/libion.so" ]]; then
+  mkdir -p "$ROOT/system/lib64" "$ROOT/vendor/lib64"
+  cp -f "$PRODUCT_DIR/system/lib64/libion.so" "$ROOT/system/lib64/libion.so"
+  cp -f "$PRODUCT_DIR/system/lib64/libion.so" "$ROOT/vendor/lib64/libion.so"
+  echo "xpeng prepare-ramdisk: staged source-built libion.so into system/lib64 and vendor/lib64"
+elif [[ -f "$ROOT/system/lib64/libion.so" ]]; then
   mkdir -p "$ROOT/vendor/lib64"
   cp -f "$ROOT/system/lib64/libion.so" "$ROOT/vendor/lib64/libion.so"
 fi
