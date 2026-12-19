@@ -71,6 +71,12 @@ if [[ -f "$DT_ROOT/system/bin/preformatdata.sh" ]]; then
   cp -f "$DT_ROOT/system/bin/preformatdata.sh" "$ROOT/system/bin/preformatdata.sh"
   chmod 0755 "$ROOT/system/bin/preformatdata.sh"
 fi
+# Ensure vendor/lib64/libion.so also uses the source-built dma-heap fallback
+# (kernel 6.6 gdcc056659e5f drops ion_compat.ko / /dev/ion).
+if [[ -f "$ROOT/system/lib64/libion.so" ]]; then
+  mkdir -p "$ROOT/vendor/lib64"
+  cp -f "$ROOT/system/lib64/libion.so" "$ROOT/vendor/lib64/libion.so"
+fi
 if [[ -x "$ROOT/system/bin/hw/android.hardware.boot-service.qti.recovery" ]]; then
   echo "xpeng prepare-ramdisk: AIDL boot-service.qti.recovery present"
 else

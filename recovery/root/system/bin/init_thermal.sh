@@ -18,7 +18,7 @@ if [ -f /tmp/init_thermal.lock ]; then
 fi
 echo $$ > /tmp/init_thermal.lock
 
-FW_MNT=/vendor/firmware_mnt
+FW_MNT=/firmware
 TEMP_FILE=/tmp/twrp_cpu_temp
 BATT_DIR=/tmp/twrp_battery
 BATT_CAP=$BATT_DIR/capacity

@@ -52,19 +52,19 @@ on fs
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
     # AIDL boot HAL after GPT nodes exist (not at servicemanager.ready).
     start vendor.boot-qti
-    # qseecomd runs as system â€” allow RPMB/ION (metadata FBE key unwrap)
+    # qseecomd runs as system — allow RPMB/ION/dma_heap (metadata FBE key unwrap)
     wait /dev/0:0:0:49476 1
     chmod 0660 /dev/0:0:0:49476 /dev/0:0:0:49456 /dev/0:0:0:49488 /dev/qseecom /dev/ion
     chown system system /dev/0:0:0:49476 /dev/0:0:0:49456 /dev/0:0:0:49488 /dev/qseecom /dev/ion
+    chmod 0666 /dev/dma_heap/qcom,qseecom /dev/dma_heap/qcom,qseecom-ta /dev/dma_heap/qcom,system /dev/dma_heap/qcom,system-uncached /dev/dma_heap/system
     # Bring up TEE/keymaster before recovery Decrypt_Data (needs libion in ramdisk)
     start ensure_decrypt
 
-    # ADSP/PMIC firmware lives on the modem partition. The 6.6 kernel reads
-    # firmware only from firmware_class.path (/vendor/firmware_mnt/image) and
-    # /lib/firmware: it has no user-helper fallback, so mount it where the
-    # kernel looks, as Android does.
-    mkdir /vendor/firmware_mnt
-    mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /vendor/firmware_mnt ro context=u:object_r:firmware_file:s0
+    # ADSP/PMIC firmware lives on the modem partition. Mount at /firmware
+    # (outside /vendor so Format Data / Unmap_Super_Devices can cleanly unmount
+    # /vendor), matching firmware_class.path=/firmware/image.
+    mkdir /firmware
+    mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
 
     # Persist a mark so we can see from Android whether TWRP second-stage ran
     mkdir /cache
