@@ -1,7 +1,7 @@
-diff --git a/ion_legacy.c b/ion_legacy.c
+diff --git a/ion.c b/ion.c
 index 5ae34ad..c7ec252 100644
---- a/ion_legacy.c
-+++ b/ion_legacy.c
+--- a/ion.c
++++ b/ion.c
 @@ -21,6 +21,7 @@
  
  #include <errno.h>
