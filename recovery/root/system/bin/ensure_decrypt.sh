@@ -6,11 +6,11 @@ mkdir -p /tmp/misc/keystore
 
 i=0
 while [ "$i" -lt 50 ]; do
-  [ -e /dev/qseecom ] && [ -e /dev/ion ] && break
+  [ -e /dev/qseecom ] && { [ -e /dev/ion ] || [ -e /dev/dma_heap/qcom,qseecom ]; } && break
   i=$((i+1)); sleep 0.1
 done
 
-# qseecomd setuids to system(1000). RPMB/ION must be usable by system or
+# qseecomd setuids to system(1000). RPMB/ION/dma_heap must be usable by system or
 # keymaster upgrade fails (KEY_REQUIRES_UPGRADE then INCOMPATIBLE_BLOCK_MODE)
 # with: rpmb_ufs: Unable to open /dev/0:0:0:49476 (error no: 13)
 fix_tee_nodes() {
@@ -20,6 +20,12 @@ fix_tee_nodes() {
     [ -e "$n" ] || continue
     chown system system "$n" 2>/dev/null || true
     chmod 0660 "$n" 2>/dev/null || true
+  done
+  for n in /dev/dma_heap/qcom,qseecom /dev/dma_heap/qcom,qseecom-ta \
+           /dev/dma_heap/qcom,system /dev/dma_heap/qcom,system-uncached \
+           /dev/dma_heap/system; do
+    [ -e "$n" ] || continue
+    chmod 0666 "$n" 2>/dev/null || true
   done
 }
 fix_tee_nodes
