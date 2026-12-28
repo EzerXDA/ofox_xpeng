@@ -1,4 +1,4 @@
-name: OrangeFox - xpeng (5.10)
+name: OrangeFox - xpeng (6.6)
 
 on:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
         env:
           ROOT_RESERVE_GB: 12
           MNT_RESERVE_GB: 1
-          SWAP_GB: 8
+          SWAP_GB: 20
         run: |
           set -e
           command -v pvcreate >/dev/null || { sudo apt-get update; sudo apt-get install -y lvm2; }
@@ -141,13 +141,19 @@ jobs:
           export FOX_BUILD_DEVICE="$DEVICE"
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
+          export GOMAXPROCS=2
+          export _JAVA_OPTIONS="-Xmx4g"
+          # Protect GitHub Actions Runner processes from OOM killer
+          for pid in $(pgrep -f 'Runner\.(Listener|Worker)' || true); do
+            echo -1000 | sudo tee "/proc/$pid/oom_score_adj" >/dev/null 2>&1 || true
+          done
           set +e
           source build/envsetup.sh
           lunch "twrp_${DEVICE}-${{ inputs.build_type }}" \
             || lunch "twrp_${DEVICE}-bp2a-${{ inputs.build_type }}" \
             || lunch "twrp_${DEVICE}-ap2a-${{ inputs.build_type }}" \
             || { echo "::error::lunch failed"; exit 1; }
-          mka adbd bootimage -j"$(nproc)" 2>&1 | tee "$BUILD_ROOT/build.log"
+          mka adbd bootimage -j2 2>&1 | tee "$BUILD_ROOT/build.log"
           rc=${PIPESTATUS[0]}
           df -h / "$BUILD_ROOT"
           exit "$rc"
