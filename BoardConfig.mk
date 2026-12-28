@@ -55,8 +55,9 @@ TARGET_SCREEN_WIDTH := 1080
 TARGET_SCREEN_HEIGHT := 2460
 TARGET_SCREEN_DENSITY := 400
 
-# Kernel — prebuilt 6.6.144-android15-0-moto-gdcebdd187ca9-dirty Image paired
-# with its matched 113-file module set from Zero One / HyperOS 4 (ezermod@ServerHive).
+# Kernel — prebuilt 6.6.144-moto-gac3b307b8bb6 Image paired with the full
+# self-contained 139-file module set in recovery/root/lib/modules so recovery
+# boots across all recent 6.6 ROMs regardless of flashed vendor_boot modules.
 BOARD_BOOT_HEADER_VERSION := 3
 BOARD_KERNEL_BASE := 0x00000000
 BOARD_KERNEL_PAGESIZE := 4096
@@ -224,3 +225,5 @@ OF_STATUS_INDENT_LEFT := 48
 OF_CLOCK_POS := 1
 TW_MAX_BRIGHTNESS := 2047
 OF_STATUS_H := 120
+OF_NO_REFLASH_CURRENT_ORANGEFOX := 1
+OF_DISABLE_MIUI_OTA_BY_DEFAULT := 1

@@ -89,10 +89,9 @@ else
   echo "xpeng prepare-ramdisk: WARNING missing android.hardware.boot-service.qti.recovery" >&2
 fi
 
-# Stage the matched 6.6.144-android15-0-moto-gdcebdd187ca9-dirty module set
-# (Zero One / HyperOS 4 kernel) directly in /lib/modules so both recovery boot
-# and Reflash current OrangeFox match the installed ROM's kernel & vendor_boot.
-rm -rf "$ROOT/lib/modules"
+# Ship the complete self-contained 6.6.144-moto-gac3b307b8bb6 module set inside
+# the recovery ramdisk so first-stage init never fails with vermagic/CRC mismatch
+# against whichever 6.6 vendor_boot is flashed on the device.
 mkdir -p "$ROOT/lib/modules"
 install -m 0644 "$DT_ROOT/lib/modules/"*.ko \
   "$DT_ROOT/lib/modules/"modules.{alias,dep,softdep,load,load.recovery} "$ROOT/lib/modules/"

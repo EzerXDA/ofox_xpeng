@@ -18,19 +18,9 @@ if [ ! -x "$BIN" ]; then
 	exit 1
 fi
 
-# After Format Data, super /vendor is unmapped. If the mapper is back, remount
-# so vibratorOL/Sel can resolve the rest of the vendor lib chain.
-slot="$(getprop ro.boot.slot_suffix)"
-if [ -n "$slot" ] && [ -e "/dev/block/mapper/vendor${slot}" ]; then
-	if ! grep -q ' /vendor ' /proc/mounts 2>/dev/null; then
-		if mount -t erofs -o ro "/dev/block/mapper/vendor${slot}" /vendor \
-			|| mount -t ext4 -o ro "/dev/block/mapper/vendor${slot}" /vendor; then
-			echo "start_vibrator: mounted vendor${slot}" > /dev/kmsg
-		else
-			echo "start_vibrator: mount vendor${slot} failed" > /dev/kmsg
-		fi
-	fi
-fi
+# Do NOT auto-mount /vendor here: keeping /vendor mounted from the vibrator
+# daemon causes EBUSY errors when the user mounts/unmounts /vendor in the UI
+# or flashes ROMs. All required vibrator libs are staged in the ramdisk.
 
 # Keep HAL alive for the recovery session. First start often races
 # servicemanager (exit=1); later Format Data may SIGKILL this wrapper.

@@ -151,7 +151,6 @@ alias of:N*T*Cqcom,msm8994-tcsr-mutexC* qcom_hwspinlock
 alias platform:i2c_geni i2c_msm_geni
 alias of:N*T*Cqcom,i2c-geni i2c_msm_geni
 alias of:N*T*Cqcom,i2c-geniC* i2c_msm_geni
-alias char-major-21-* sg
 alias of:N*T*Cqcom,iommu-dma qcom_iommu_util
 alias of:N*T*Cqcom,iommu-dmaC* qcom_iommu_util
 alias platform:spmi-temp-alarm qcom_spmi_temp_alarm

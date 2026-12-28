@@ -1,16 +1,16 @@
 # mount point / device layout — xpeng 6.6 port (Evolution X 17.0 / LineageOS 6.6 layout)
 # Logical partitions: Lineage uses ext4; the 6.6 port repacks them as erofs.
 # fs_mgr "ro": SHARED_BLOCKS / erofs must stay read-only.
-system       /system       ext4    ro      wait,slotselect,logical,display="System",backup=1
 system       /system       erofs   ro      wait,slotselect,logical,display="System",backup=1
-system_root  /system       ext4    ro      wait,slotselect,logical,display="System",backup=1
+system       /system       ext4    ro      wait,slotselect,logical,display="System",backup=1
 system_root  /system       erofs   ro      wait,slotselect,logical,display="System",backup=1
-system_ext   /system_ext   ext4    ro      wait,slotselect,logical,display="System_ext",backup=1
+system_root  /system       ext4    ro      wait,slotselect,logical,display="System",backup=1
 system_ext   /system_ext   erofs   ro      wait,slotselect,logical,display="System_ext",backup=1
-product      /product      ext4    ro      wait,slotselect,logical,display="Product",backup=1
+system_ext   /system_ext   ext4    ro      wait,slotselect,logical,display="System_ext",backup=1
 product      /product      erofs   ro      wait,slotselect,logical,display="Product",backup=1
-vendor       /vendor       ext4    ro      wait,slotselect,logical,display="Vendor",backup=1
+product      /product      ext4    ro      wait,slotselect,logical,display="Product",backup=1
 vendor       /vendor       erofs   ro      wait,slotselect,logical,display="Vendor",backup=1
+vendor       /vendor       ext4    ro      wait,slotselect,logical,display="Vendor",backup=1
 # 6.6 port: odm + vendor_dlkm logical partitions (erofs)
 odm          /odm          erofs   ro      wait,slotselect,logical,display="ODM",backup=1
 vendor_dlkm  /vendor_dlkm  erofs   ro      wait,slotselect,logical,display="Vendor_dlkm",backup=1
