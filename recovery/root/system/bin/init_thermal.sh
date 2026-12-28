@@ -316,13 +316,28 @@ load_xpeng_module() {
 }
 
 if ensure_modem_firmware; then
-    if load_xpeng_module qrtr.ko qrtr &&
-       load_xpeng_module qrtr-smd.ko qrtr_smd &&
-       load_xpeng_module smp2p.ko smp2p; then
+    for _pair in \
+        "qrtr.ko:qrtr" \
+        "qrtr-smd.ko:qrtr_smd" \
+        "smp2p.ko:smp2p" \
+        "mdt_loader.ko:mdt_loader" \
+        "qcom_pil_info.ko:qcom_pil_info" \
+        "qcom_ramdump.ko:qcom_ramdump" \
+        "qcom_sysmon.ko:qcom_sysmon" \
+        "qcom_q6v5.ko:qcom_q6v5" \
+        "qcom_q6v5_pas.ko:qcom_q6v5_pas" \
+        "bm_adsp_ulog.ko:bm_adsp_ulog" \
+        "qti_battery_charger.ko:qti_battery_charger" \
+        "mmi_charger.ko:mmi_charger" \
+        "qti_glink_charger.ko:qti_glink_charger" \
+        "qpnp-pbs.ko:qpnp_pbs" \
+        "qcom-hv-haptics.ko:qcom_hv_haptics"
+    do
+        load_xpeng_module "${_pair%%:*}" "${_pair##*:}" || true
+    done
 
-        if [ ! -L /sys/bus/platform/devices/17300000.remoteproc-adsp/driver ]; then
-            echo 17300000.remoteproc-adsp > /sys/bus/platform/drivers_probe
-        fi
+    if [ ! -L /sys/bus/platform/devices/17300000.remoteproc-adsp/driver ]; then
+        echo 17300000.remoteproc-adsp > /sys/bus/platform/drivers_probe 2>/dev/null || true
     fi
 fi
 
