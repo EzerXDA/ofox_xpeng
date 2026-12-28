@@ -55,9 +55,8 @@ TARGET_SCREEN_WIDTH := 1080
 TARGET_SCREEN_HEIGHT := 2460
 TARGET_SCREEN_DENSITY := 400
 
-# Kernel — prebuilt 6.6.144-moto-gac3b307b8bb6 Image paired with the full
-# self-contained 139-file module set in recovery/root/lib/modules so recovery
-# boots across all recent 6.6 ROMs regardless of flashed vendor_boot modules.
+# Kernel — prebuilt 6.6.144-android15-0-moto-gdcebdd187ca9-dirty Image paired
+# with its matched 113-file module set from Zero One / HyperOS 4 (ezermod@ServerHive).
 BOARD_BOOT_HEADER_VERSION := 3
 BOARD_KERNEL_BASE := 0x00000000
 BOARD_KERNEL_PAGESIZE := 4096

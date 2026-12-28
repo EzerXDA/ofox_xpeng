@@ -89,31 +89,13 @@ else
   echo "xpeng prepare-ramdisk: WARNING missing android.hardware.boot-service.qti.recovery" >&2
 fi
 
-# Dual-kernel recovery modules layout:
-# - NEVER place .ko files or modules.load in /lib/modules/ root so the ROM's
-#   vendor_boot modules stay 100% untouched for normal Android boot after Reflash.
-# - Place the bundled 6.6.144-moto-gac3b307b8bb6 set in /lib/modules/ofox/.
-# - Generate a merged modules.dep (root entries + ofox/ entries) and a dual
-#   modules.load.recovery (root vendor_boot modules first for Reflash, then
-#   ofox/ modules for direct fastboot boot over any 6.6 ROM).
-rm -rf "$ROOT/lib/modules" "$ROOT/system/lib/modules_ofox"
-mkdir -p "$ROOT/lib/modules/ofox"
-install -m 0644 "$DT_ROOT/lib/modules/"*.ko "$ROOT/lib/modules/ofox/"
-install -m 0644 "$DT_ROOT/lib/modules/modules.alias" "$ROOT/lib/modules/modules.alias"
-install -m 0644 "$DT_ROOT/lib/modules/modules.softdep" "$ROOT/lib/modules/modules.softdep"
-
-# Merged modules.dep: keep root names (for ROM vendor_boot) + ofox/ prefixed names
-{
-  cat "$DT_ROOT/lib/modules/modules.dep"
-  sed -E 's#(^|[[:space:]])([^[:space:]:]+\.ko)#\1ofox/\2#g' "$DT_ROOT/lib/modules/modules.dep"
-} > "$ROOT/lib/modules/modules.dep"
-
-# Dual modules.load.recovery: ROM vendor_boot modules first, then ofox/ fallback
-{
-  cat "$DT_ROOT/lib/modules/modules.load.recovery"
-  sed -E 's#^([^[:space:]]+\.ko)$#ofox/\1#' "$DT_ROOT/lib/modules/modules.load.recovery"
-} > "$ROOT/lib/modules/modules.load.recovery"
-chmod 0644 "$ROOT/lib/modules/modules.dep" "$ROOT/lib/modules/modules.load.recovery"
+# Stage the matched 6.6.144-android15-0-moto-gdcebdd187ca9-dirty module set
+# (Zero One / HyperOS 4 kernel) directly in /lib/modules so both recovery boot
+# and Reflash current OrangeFox match the installed ROM's kernel & vendor_boot.
+rm -rf "$ROOT/lib/modules"
+mkdir -p "$ROOT/lib/modules"
+install -m 0644 "$DT_ROOT/lib/modules/"*.ko \
+  "$DT_ROOT/lib/modules/"modules.{alias,dep,softdep,load,load.recovery} "$ROOT/lib/modules/"
 
 if [[ -d "$DT_ROOT/vendor/firmware" ]]; then
   mkdir -p "$ROOT/vendor"
