@@ -89,11 +89,12 @@ else
   echo "xpeng prepare-ramdisk: WARNING missing android.hardware.boot-service.qti.recovery" >&2
 fi
 
-# The vendor ramdisk provides the early drivers. Add the 6.6 vendor_dlkm
-# supplements and the merged dependency and recovery load lists.
+# Ship the complete self-contained 6.6.144-moto-gac3b307b8bb6 module set inside
+# the recovery ramdisk so first-stage init never fails with vermagic/CRC mismatch
+# against whichever 6.6 vendor_boot is flashed on the device.
 mkdir -p "$ROOT/lib/modules"
 install -m 0644 "$DT_ROOT/lib/modules/"*.ko \
-  "$DT_ROOT/lib/modules/"modules.{dep,softdep,load.recovery} "$ROOT/lib/modules/"
+  "$DT_ROOT/lib/modules/"modules.{alias,dep,softdep,load,load.recovery} "$ROOT/lib/modules/"
 
 if [[ -d "$DT_ROOT/vendor/firmware" ]]; then
   mkdir -p "$ROOT/vendor"

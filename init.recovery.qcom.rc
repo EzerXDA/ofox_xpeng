@@ -63,6 +63,8 @@ on fs
     # firmware only from firmware_class.path (/vendor/firmware_mnt/image) and
     # /lib/firmware: it has no user-helper fallback, so mount it where the
     # kernel looks, as Android does.
+    mkdir /firmware
+    mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro context=u:object_r:firmware_file:s0
     mkdir /vendor/firmware_mnt
     mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /vendor/firmware_mnt ro context=u:object_r:firmware_file:s0
 

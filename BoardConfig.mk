@@ -55,8 +55,9 @@ TARGET_SCREEN_WIDTH := 1080
 TARGET_SCREEN_HEIGHT := 2460
 TARGET_SCREEN_DENSITY := 400
 
-# Kernel — prebuilt 6.6.144 Image from the 6.6 port boot.img. Must match the
-# modules on the flashed vendor_boot (first-stage loads them in recovery).
+# Kernel — prebuilt 6.6.144-moto-gac3b307b8bb6 Image paired with the full
+# self-contained 139-file module set in recovery/root/lib/modules so recovery
+# boots across all recent 6.6 ROMs regardless of flashed vendor_boot modules.
 BOARD_BOOT_HEADER_VERSION := 3
 BOARD_KERNEL_BASE := 0x00000000
 BOARD_KERNEL_PAGESIZE := 4096
