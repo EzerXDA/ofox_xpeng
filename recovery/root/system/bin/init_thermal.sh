@@ -306,10 +306,14 @@ done
 load_xpeng_module() {
     [ -d "/sys/module/$2" ] && return 0
 
-    if insmod "/lib/modules/$1"; then
-        echo "xpeng: loaded $1" > /dev/kmsg
-        return 0
-    fi
+    for _dir in /lib/modules /vendor_dlkm/lib/modules /system/lib/modules_ofox; do
+        if [ -f "$_dir/$1" ]; then
+            if insmod "$_dir/$1" 2>/dev/null; then
+                echo "xpeng: loaded $1 from $_dir" > /dev/kmsg
+                return 0
+            fi
+        fi
+    done
 
     echo "xpeng: failed to load $1" > /dev/kmsg
     return 1

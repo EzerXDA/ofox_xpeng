@@ -89,12 +89,14 @@ else
   echo "xpeng prepare-ramdisk: WARNING missing android.hardware.boot-service.qti.recovery" >&2
 fi
 
-# Ship the complete self-contained 6.6.144-moto-gac3b307b8bb6 module set inside
-# the recovery ramdisk so first-stage init never fails with vermagic/CRC mismatch
-# against whichever 6.6 vendor_boot is flashed on the device.
-mkdir -p "$ROOT/lib/modules"
+# Keep /lib/modules untouched so "Reflash current OrangeFox" NEVER overwrites
+# the installed ROM's vendor_boot /lib/modules (preventing vermagic mismatch
+# when booting back into Android). Stage the self-contained 6.6.144-moto-gac3b307b8bb6
+# module set in /system/lib/modules_ofox for fallback when booting the OFOX image directly.
+rm -rf "$ROOT/lib/modules"
+mkdir -p "$ROOT/system/lib/modules_ofox"
 install -m 0644 "$DT_ROOT/lib/modules/"*.ko \
-  "$DT_ROOT/lib/modules/"modules.{alias,dep,softdep,load,load.recovery} "$ROOT/lib/modules/"
+  "$DT_ROOT/lib/modules/"modules.{alias,dep,softdep,load,load.recovery} "$ROOT/system/lib/modules_ofox/"
 
 if [[ -d "$DT_ROOT/vendor/firmware" ]]; then
   mkdir -p "$ROOT/vendor"
