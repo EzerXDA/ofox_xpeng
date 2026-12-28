@@ -326,11 +326,24 @@ if ensure_modem_firmware; then
     fi
 fi
 
-# Fallback only: init.recovery.qcom.rc boots the ADSP on post-fs. Writing
-# boot_adsp again while it runs would just take another rproc reference.
-if ! adsp_running && wait_for /sys/kernel/boot_adsp/boot 80; then
-	sleep 1
-	adsp_running || echo 1 > /sys/kernel/boot_adsp/boot
+# Fallback: boot ADSP via xpeng_rproc_boot if present, else standard remoteproc state.
+if ! adsp_running; then
+	if [ -w /sys/kernel/boot_adsp/boot ]; then
+		echo 1 > /sys/kernel/boot_adsp/boot 2>/dev/null || true
+	fi
+fi
+if ! adsp_running; then
+	for _r in /sys/class/remoteproc/remoteproc*; do
+		[ -r "$_r/name" ] || continue
+		case "$(cat "$_r/name" 2>/dev/null)" in
+			*adsp*)
+				if [ "$(cat "$_r/state" 2>/dev/null)" != "running" ]; then
+					echo start > "$_r/state" 2>/dev/null || true
+					echo "xpeng: started ADSP via $_r/state" > /dev/kmsg
+				fi
+				;;
+		esac
+	done
 fi
 wait_for /sys/class/power_supply/battery 100 || true
 # Extra settle for capacity after psy appears

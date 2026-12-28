@@ -154,3 +154,7 @@ service vendor.qti.vibrator /system/bin/start_vibrator.sh
 
 on property:init.svc.servicemanager=running
     start vendor.qti.vibrator
+    seclabel u:r:recovery:s0
+
+on property:init.svc.servicemanager=running
+    start vendor.qti.vibrator
