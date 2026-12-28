@@ -59,14 +59,11 @@ on fs
     # Bring up TEE/keymaster before recovery Decrypt_Data (needs libion in ramdisk)
     start ensure_decrypt
 
-    # ADSP/PMIC firmware lives on the modem partition. The 6.6 kernel reads
-    # firmware only from firmware_class.path (/vendor/firmware_mnt/image) and
-    # /lib/firmware: it has no user-helper fallback, so mount it where the
-    # kernel looks, as Android does.
+    # ADSP/PMIC firmware lives on the modem partition. Mount only at /firmware
+    # (matching firmware_class.path=/firmware/image). Do NOT mount under
+    # /vendor/firmware_mnt or Linux will hold /vendor busy (EBUSY).
     mkdir /firmware
     mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro context=u:object_r:firmware_file:s0
-    mkdir /vendor/firmware_mnt
-    mount ext4 /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /vendor/firmware_mnt ro context=u:object_r:firmware_file:s0
 
     # Persist a mark so we can see from Android whether TWRP second-stage ran
     mkdir /cache
