@@ -137,6 +137,7 @@ TW_INCLUDE_FBE_METADATA_DECRYPT := true
 TW_USE_FSCRYPT_POLICY := 2
 # Manifest has @4.1; force single HAL to avoid 4.0/4.1 race
 TW_FORCE_KEYMASTER_VER := true
+OF_DEFAULT_KEYMASTER_VERSION := 4.1
 TW_INCLUDE_RESETPROP := true
 TW_EXCLUDE_APEX := true
 # Match qcom prepdecrypt defaults, but keep forged 2099 patch levels.
