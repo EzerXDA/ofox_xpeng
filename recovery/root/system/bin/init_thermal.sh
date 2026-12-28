@@ -306,7 +306,7 @@ done
 load_xpeng_module() {
     [ -d "/sys/module/$2" ] && return 0
 
-    for _dir in /lib/modules /vendor_dlkm/lib/modules /system/lib/modules_ofox; do
+    for _dir in /lib/modules /vendor_dlkm/lib/modules /lib/modules/ofox; do
         if [ -f "$_dir/$1" ]; then
             if insmod "$_dir/$1" 2>/dev/null; then
                 echo "xpeng: loaded $1 from $_dir" > /dev/kmsg
